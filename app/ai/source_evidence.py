@@ -1,7 +1,8 @@
 """Fail-closed evidence checks for untrusted LLM-extracted order fields.
 
-This is deliberately a narrow, conservative guard, not a second extractor.
-Missing source evidence sends the order to human review; no field is guessed.
+A quantity is accepted only when the source explicitly associates it with the
+same product reference. Ambiguous, negated, quoted, or incomplete evidence
+sends the order to human review; no field is guessed.
 """
 
 import re
@@ -9,45 +10,162 @@ import re
 from app.schemas.extraction import ExtractionResult
 
 
+_EXPLICIT_SKU_TOKEN = re.compile(
+    r"(?<![\w-])([A-Za-z][A-Za-z0-9]{0,7}-[0-9]{1,6})(?![\w-])",
+    flags=re.IGNORECASE,
+)
+_QUOTED_TEXT = re.compile(
+    r'"[^"]*"|“[^”]*”|‘[^’]*’|`[^`]*`|(?<!\w)\'[^\']*\'',
+    flags=re.DOTALL,
+)
+_NEGATION = re.compile(
+    r"\b(?:not|no|never|without|neither|nor|[a-z]+n't)\b",
+    flags=re.IGNORECASE,
+)
+_QUANTITY_BEFORE_REFERENCE = re.compile(
+    r"(?<![\w.])(?P<quantity>[1-9][0-9]{0,5})\s*"
+    r"(?:[x×]\s*)?(?:(?:units?|pieces?|items?)\s+of\s*)?$",
+    flags=re.IGNORECASE,
+)
+_QUANTITY_AFTER_REFERENCE = re.compile(
+    r"^\s*(?:[x×]\s*|qty\s*[:=]?\s*)"
+    r"(?P<quantity>[1-9][0-9]{0,5})(?![\w.])",
+    flags=re.IGNORECASE,
+)
+_CLAUSE_BOUNDARIES = ".!?;\n"
+
+
+def _without_quoted_text(text: str) -> str:
+    """Blank quoted examples while preserving offsets for later matching."""
+    return _QUOTED_TEXT.sub(lambda match: " " * len(match.group(0)), text)
+
+
+def _explicit_skus(text: str) -> set[str]:
+    """Recognize common dash-number SKU tokens; this does not infer catalog data."""
+    return {
+        match.group(1).upper()
+        for match in _EXPLICIT_SKU_TOKEN.finditer(text)
+    }
+
+
 def _mentioned_reference(text: str, reference: str) -> list[re.Match[str]]:
     pattern = rf"(?<![\w-]){re.escape(reference)}(?![\w-])"
     return list(re.finditer(pattern, text, flags=re.IGNORECASE))
 
 
+def _clause_bounds(text: str, position: int) -> tuple[int, int]:
+    """Return the punctuation-delimited clause containing a match."""
+    start = max(
+        (text.rfind(boundary, 0, position) for boundary in _CLAUSE_BOUNDARIES),
+        default=-1,
+    ) + 1
+    ends = [
+        end
+        for end in (text.find(boundary, position) for boundary in _CLAUSE_BOUNDARIES)
+        if end != -1
+    ]
+    return start, min(ends) if ends else len(text)
+
+
 def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
-    # Prices cannot be order quantities, even when immediately beside an SKU.
-    without_prices = re.sub(r"\$\s*\d+(?:\.\d+)?", " ", text)
-    value_pattern = re.compile(rf"(?<![\w.]){quantity}(?![\w.])")
-    for match in _mentioned_reference(without_prices, reference):
-        before = without_prices[max(0, match.start() - 32):match.start()]
-        after = without_prices[match.end():match.end() + 32]
-        if value_pattern.search(before) or value_pattern.search(after):
-            return True
-    return False
+    """Require one unambiguous, positive quantity directly bound to every mention.
+
+    Accepted forms include ``2 F-200``, ``2 units of F-200``, and
+    ``F-200 x 2``. Proximity elsewhere in the sentence is not evidence.
+    """
+    without_prices = re.sub(r"[$€£]\s*[0-9]+(?:\.[0-9]+)?", " ", text)
+    mentions = _mentioned_reference(without_prices, reference)
+    if not mentions:
+        return False
+
+    for mention in mentions:
+        clause_start, clause_end = _clause_bounds(without_prices, mention.start())
+        clause = without_prices[clause_start:clause_end]
+        if _NEGATION.search(clause):
+            return False
+
+        before = without_prices[clause_start:mention.start()]
+        after = without_prices[mention.end():clause_end]
+        before_match = _QUANTITY_BEFORE_REFERENCE.search(before)
+        after_match = _QUANTITY_AFTER_REFERENCE.match(after)
+        candidates = [
+            int(match.group("quantity"))
+            for match in (before_match, after_match)
+            if match is not None
+        ]
+
+        # Zero, multiple, remote, or differently-associated quantities abstain.
+        if len(candidates) != 1 or candidates[0] != quantity:
+            return False
+
+    return True
 
 
 def require_source_evidence(result: ExtractionResult, *, source_text: str) -> ExtractionResult:
-    """Null unsupported identifier/quantity fields; force review on any correction.
+    """Null unsupported fields and force human review on any evidence mismatch.
 
-    Lexical checking deliberately errs toward review for spelled-out quantities,
-    long-distance references, and unusual order layouts. The original result
-    schema and business confidence thresholds remain unchanged.
+    The guard is intentionally conservative. It validates association, not
+    natural-language intent; unsupported syntax must be handled by review.
     """
+    unquoted_source = _without_quoted_text(source_text)
+
+    reference_counts: dict[str, int] = {}
+    for item in result.items:
+        if item.product_reference is not None:
+            normalized = item.product_reference.upper()
+            reference_counts[normalized] = reference_counts.get(normalized, 0) + 1
+
     corrected = []
     needs_review = False
+
     for item in result.items:
         reference = item.product_reference
         quantity = item.quantity
-        if reference is not None and not _mentioned_reference(source_text, reference):
+
+        if reference is None:
+            if quantity is not None:
+                quantity = None
+                needs_review = True
+        elif reference_counts[reference.upper()] > 1:
+            # Repeated model lines must not reuse one source quantity.
             reference = None
-            needs_review = True
-        if reference is not None and quantity is not None and not _quantity_near_reference(
-            source_text, reference, quantity
-        ):
             quantity = None
             needs_review = True
-        corrected.append(item.model_copy(update={"product_reference": reference, "quantity": quantity}))
+        elif not _mentioned_reference(unquoted_source, reference):
+            reference = None
+            quantity = None
+            needs_review = True
+        elif quantity is None:
+            needs_review = True
+        elif not _quantity_near_reference(unquoted_source, reference, quantity):
+            quantity = None
+            needs_review = True
+
+        corrected.append(
+            item.model_copy(
+                update={
+                    "product_reference": reference,
+                    "quantity": quantity,
+                }
+            )
+        )
+
+    # If the source names a SKU that the model omitted, do not silently process
+    # a partial order and do not invent the missing item.
+    explicit_references = _explicit_skus(unquoted_source)
+    extracted_references = {
+        item.product_reference.upper()
+        for item in corrected
+        if item.product_reference is not None
+    }
+    if explicit_references - extracted_references:
+        needs_review = True
 
     if not needs_review:
         return result
-    return result.model_copy(update={"items": corrected, "requires_clarification": True})
+    return result.model_copy(
+        update={
+            "items": corrected,
+            "requires_clarification": True,
+        }
+    )
