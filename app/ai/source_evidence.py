@@ -154,7 +154,7 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
         if contrast is not None:
             after_contrast = item_suffix[contrast.end():]
             refers_to_same_item = re.search(
-                r"\b(?:it|this|that|those|same)\b",
+                r"\b(?:it|this|that|those|these|same)\b",
                 after_contrast,
                 flags=re.IGNORECASE,
             )
