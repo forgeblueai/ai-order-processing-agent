@@ -33,7 +33,7 @@ _NEGATION_SCOPE_RESETS = re.compile(
     flags=re.IGNORECASE,
 )
 _IDENTIFIER_LABEL_NO = re.compile(
-    r"\b(batch|lot|invoice|purchase\s+order|po|order|reference|ref|serial|"
+    r"\b(batch|lot|invoice|purchase\s+order|po\\.?|order|reference|ref|serial|"
     r"ticket|case|tracking|shipment|account|customer|page|version|date|year)\s+no\.?(?=\s*[:#-]?\s*\d)",
     flags=re.IGNORECASE,
 )
