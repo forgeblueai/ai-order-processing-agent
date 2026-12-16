@@ -27,7 +27,7 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\b(?:but|however|yet|except|instead|rather\s+than)\b"
+    r"\\b(?:but|however|yet|except|instead)\\b"
     r"|\b(?:and|or)\s+(?:(?:we|i)\s+)?"
     r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b",
     flags=re.IGNORECASE,
@@ -110,9 +110,19 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     resets = list(_NEGATION_SCOPE_RESETS.finditer(prefix))
     scope_start = resets[-1].end() if resets else 0
 
+    # "rather than" introduces an alternative, not a fresh positive order.
+    # Abstain on that alternative instead of accepting its quantity.
+    if re.search(r"\\brather\\s+than\\b", prefix, flags=re.IGNORECASE):
+        return True
+
     negation_scope = _IDENTIFIER_LABEL_NO.sub(
         lambda match: match.group(1),
         prefix[scope_start:],
+    )
+    # SKU strings are identifiers; words such as SKIP in SKIP-5 are not verbs.
+    negation_scope = _EXPLICIT_SKU_TOKEN.sub(
+        lambda match: " " * len(match.group(0)),
+        negation_scope,
     )
     if _NEGATION.search(negation_scope):
         return True
@@ -131,9 +141,8 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     next_reference = _EXPLICIT_SKU_TOKEN.search(suffix)
     if next_reference is not None:
         suffix = suffix[:next_reference.start()]
-    reset = _NEGATION_SCOPE_RESETS.search(suffix)
-    if reset is not None:
-        suffix = suffix[:reset.start()]
+    # Do not stop at contrast words here: a contrast may reject this same SKU
+    # ("order 2 F-200 but we do not need it"). A later SKU already bounds scope.
     return bool(_NEGATION.search(suffix) or _POST_REFERENCE_NEGATION.match(suffix))
 
 def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
