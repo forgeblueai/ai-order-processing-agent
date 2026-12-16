@@ -97,6 +97,13 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     # Also handle direct predicates such as "F-200 is not needed", without
     # allowing a later coordinated item's negation to poison this reference.
     suffix = text[mention.end():clause_end]
+    suffix = re.sub(
+        r"^\s*(?:[x×]\s*|qty\s*[:=]?\s*)[1-9][0-9]{0,5}(?![\w.])",
+        "",
+        suffix,
+        count=1,
+        flags=re.IGNORECASE,
+    )
     return bool(_POST_REFERENCE_NEGATION.match(suffix))
 
 
