@@ -237,6 +237,11 @@ def test_duplicate_extracted_sku_cannot_reuse_source_quantity():
             [("F-200", 2), ("PV-10", 3)],
             [None, None],
         ),
+        (
+            "We do not need 2 F-200 and need 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+        ),
     ],
 )
 def test_negation_is_scoped_to_the_relevant_sku(body, items, expected_quantities):
@@ -254,6 +259,23 @@ def test_direct_post_reference_negation_blocks_its_own_sku():
         subject="Order",
         body="F-200 x 2 is not needed.",
     )
+    extraction = LLMOrderExtractor(FixedProvider([("F-200", 2)])).extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
+
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "F-200 x 2 isn't needed.",
+        "F-200 x 2 aren't required.",
+        "F-200 x 2 wasn't requested.",
+    ],
+)
+def test_contracted_post_reference_negation_blocks_its_own_sku(body):
+    payload = OrderProcessRequest(subject="Order", body=body)
     extraction = LLMOrderExtractor(FixedProvider([("F-200", 2)])).extract(payload)
 
     assert extraction.requires_clarification is True
