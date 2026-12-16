@@ -19,7 +19,7 @@ _QUOTED_TEXT = re.compile(
     flags=re.DOTALL,
 )
 _NEGATION = re.compile(
-    r"\b(?:not|no|never|without|neither|nor|avoid(?:ed|s|ing)?|skip(?:ped|s|ping)?|"
+    r"\b(?:not|no|never|without|neither|nor|except|avoid(?:ed|s|ing)?|skip(?:ped|s|ping)?|"
     r"exclude(?:d|s|ing)?|omit(?:ted|s|ting)?|decline(?:d|s|ing)?|"
     r"reject(?:ed|s|ing)?|cancel(?:led|ed|s|ling|ing)?|"
     r"refuse(?:d|s|ing)?|discard(?:ed|s|ing)?|[a-z]+n't)\b",
@@ -27,7 +27,8 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\b(?:but|however|yet|except|instead)\b"
+    r"\b(?:but|however|yet|instead)\b"
+    r"|\bthen\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
     r"|\band\s+(?:(?:we|i)\s+)?"
     r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
     r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?"
@@ -40,7 +41,7 @@ _IDENTIFIER_LABEL_NO = re.compile(
     flags=re.IGNORECASE,
 )
 _POST_REFERENCE_NEGATION = re.compile(
-    r"^\s*(?:(?:(?:is|are|was|were|has|have|will\s+be|must\s+be)\s+not)\b"
+    r"^\s*(?:(?:(?:is|are|was|were|has|have|will\s+be|must\s+be)\s+(?:not|unneeded|unnecessary))\b"
     r"|(?:(?:isn't|aren't|wasn't|weren't|hasn't|haven't|won't\s+be|mustn't\s+be)\b)"
     r"|(?:not|never|unneeded|unnecessary)\b)",
     flags=re.IGNORECASE,
