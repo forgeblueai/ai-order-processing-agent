@@ -24,12 +24,15 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\b(?:but|however|yet|except|instead|rather\s+than)\b",
+    r"\b(?:but|however|yet|except|instead|rather\s+than)\b"
+    r"|\b(?:and|or)\s+(?:(?:we|i)\s+)?"
+    r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b",
     flags=re.IGNORECASE,
 )
 _POST_REFERENCE_NEGATION = re.compile(
-    r"^\s*(?:(?:is|are|was|were|has|have|will\s+be|must\s+be|isn't|aren't|wasn't|weren't)\s+)?"
-    r"(?:not|never|unneeded|unnecessary)\b",
+    r"^\s*(?:(?:(?:is|are|was|were|has|have|will\s+be|must\s+be)\s+not)\b"
+    r"|(?:(?:isn't|aren't|wasn't|weren't|hasn't|haven't|won't\s+be|mustn't\s+be)\b)"
+    r"|(?:not|never|unneeded|unnecessary)\b)",
     flags=re.IGNORECASE,
 )
 _NON_QUANTITY_CONTEXT = re.compile(
