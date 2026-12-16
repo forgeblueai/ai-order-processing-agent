@@ -620,3 +620,32 @@ def test_codex_followup_scope_and_purpose_regressions(
     outcome = process_order(payload, extractor=extractor)
     if requires_review:
         assert outcome.status == OrderStatus.REQUIRES_REVIEW
+
+
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities", "requires_clarification"),
+    [
+        (
+            "We do not need 2 BUT-1 and 3 F-200.",
+            [("BUT-1", 2), ("F-200", 3)],
+            [None, None],
+            True,
+        ),
+        (
+            "We need 2 BUT-1 and 3 F-200.",
+            [("BUT-1", 2), ("F-200", 3)],
+            [2, 3],
+            False,
+        ),
+    ],
+)
+def test_sku_tokens_do_not_reset_negation_scope(
+    body, items, expected_quantities, requires_clarification
+):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is requires_clarification
+    assert [item.quantity for item in extraction.items] == expected_quantities
