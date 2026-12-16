@@ -28,7 +28,7 @@ _NEGATION = re.compile(
 
 _NEGATION_SCOPE_RESETS = re.compile(
     r"\b(?:but|however|yet|except|instead)\b"
-    r"|\b(?:and|or)\s+(?:(?:we|i)\s+)?"
+    r"|\band\s+(?:(?:we|i)\s+)?"
     r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b",
     flags=re.IGNORECASE,
 )
@@ -44,7 +44,7 @@ _POST_REFERENCE_NEGATION = re.compile(
     flags=re.IGNORECASE,
 )
 _NON_QUANTITY_CONTEXT = re.compile(
-    r"\b(?:batch|lot|invoice|purchase\s+order|po|reference|ref|serial|ticket|case|"
+    r"\b(?:batch|lot|invoice|purchase\s+order|po\\.?|reference|ref|serial|ticket|case|"
     r"tracking|shipment|account|customer|page|version|date|year)\s*"
     r"(?:(?:number|no\.?|#|id)\s*)?[:#-]?\s*$"
     r"|\border\s+(?:number|no\.?|#|id)\s*[:#-]?\s*$",
@@ -149,17 +149,15 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
         if contrast is not None:
             after_contrast = item_suffix[contrast.end():]
             refers_to_same_item = re.search(
-                r"\b(?:it|this|that|same)\b",
+                r"\b(?:it|this|that|those|same)\b",
                 after_contrast,
                 flags=re.IGNORECASE,
             )
-            quantity_for_next_item = re.search(
-                r"(?<![\w.])[1-9][0-9]{0,5}(?![\w.])",
-                after_contrast,
-            )
-            # A quantity before the next SKU after a contrast belongs to that
-            # next item, unless a pronoun explicitly keeps the rejection on
-            # the current item ("but we do not need it; send 3 PV-10").
+            quantity_for_next_item = _QUANTITY_BEFORE_REFERENCE.search(item_suffix)
+            # Truncate only when a quantity is syntactically bound to the next
+            # SKU, not merely because an unrelated/rejected number occurs
+            # between the contrast and that SKU. Referential language such as
+            # "those" keeps the rejection attached to the current SKU.
             if quantity_for_next_item is not None and refers_to_same_item is None:
                 item_suffix = item_suffix[:contrast.start()]
         suffix = item_suffix
