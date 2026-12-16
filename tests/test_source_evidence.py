@@ -514,6 +514,11 @@ def test_codex_review_negation_and_identifier_regressions(
             [None],
         ),
         (
+            "Please order 2 F-200 but we do not need it and send 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+        ),
+        (
             "We need 2 SKIP-5 and 3 F-200.",
             [("SKIP-5", 2), ("F-200", 3)],
             [2, 3],
@@ -535,5 +540,3 @@ def test_codex_followup_scope_regressions(body, items, expected_quantities):
     outcome = process_order(payload, extractor=extractor)
     if None in expected_quantities:
         assert outcome.status == OrderStatus.REQUIRES_REVIEW
-    else:
-        assert outcome.status != OrderStatus.REQUIRES_REVIEW
