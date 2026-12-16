@@ -87,6 +87,7 @@ def _mask_unrelated_purpose_avoid(prefix: str) -> str:
     return "".join(masked)
 
 
+_IDENTIFIER_ABBREVIATION_FOLLOWED_BY_NUMBER = re.compile(r"\s*[:#-]?\s*\d")
 _CLAUSE_BOUNDARIES = ".!?;\n"
 
 
@@ -116,7 +117,9 @@ def _is_identifier_abbreviation_period(text: str, position: int) -> bool:
     prefix_tail = text[max(0, position - 4):position]
     if not re.search(r"\b(?:no|ref|qty|po)$", prefix_tail, flags=re.IGNORECASE):
         return False
-    return bool(re.match(r"\s*[:#-]?\s*\d", text[position + 1:]))
+    # Use the compiled pattern's pos argument instead of slicing the
+    # remaining suffix for every period.
+    return bool(_IDENTIFIER_ABBREVIATION_FOLLOWED_BY_NUMBER.match(text, position + 1))
 
 def _clause_bounds(text: str, position: int) -> tuple[int, int]:
     """Return the punctuation-delimited clause containing a match."""
