@@ -335,3 +335,4 @@ def test_non_ordering_verbs_do_not_validate_quantity_evidence(body):
 
     assert extraction.requires_clarification is True
     assert extraction.items[0].quantity is None
+    assert process_order(payload, extractor=LLMOrderExtractor(FixedProvider([(sku, quantity)]))).status == OrderStatus.REQUIRES_REVIEW
