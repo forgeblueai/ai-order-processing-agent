@@ -366,3 +366,64 @@ def test_non_ordering_verbs_do_not_validate_quantity_evidence(body):
     assert extraction.requires_clarification is True
     assert extraction.items[0].quantity is None
     assert process_order(payload, extractor=LLMOrderExtractor(FixedProvider([(sku, quantity)]))).status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "2 F-200, which we don't need.",
+        "2 F-200 should not be ordered.",
+        "2 F-200, which we rejected.",
+        "2 F-200, which we cancelled.",
+    ],
+)
+def test_quantity_first_item_with_trailing_negation_requires_review(body):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
+    ("body", "sku", "quantity"),
+    [
+        ("Invoice no: 123, please send 2 F-200.", "F-200", 2),
+        ("PO no 123, please send 2 F-200.", "F-200", 2),
+    ],
+)
+def test_identifier_no_without_period_is_not_treated_as_negation(body, sku, quantity):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extraction = LLMOrderExtractor(FixedProvider([(sku, quantity)])).extract(payload)
+
+    assert extraction.requires_clarification is False
+    assert extraction.items[0].quantity == quantity
+
+
+def test_abbreviation_sentence_boundary_does_not_leak_negation():
+    payload = OrderProcessRequest(
+        subject="Order",
+        body="We don't need the old PO. Please send 2 F-200.",
+    )
+    extraction = LLMOrderExtractor(FixedProvider([("F-200", 2)])).extract(payload)
+
+    assert extraction.requires_clarification is False
+    assert extraction.items[0].quantity == 2
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "We rejected 2 F-200.",
+        "We cancelled 2 F-200.",
+        "We canceled 2 F-200.",
+    ],
+)
+def test_inflected_negation_verbs_block_quantity_evidence(body):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extraction = LLMOrderExtractor(FixedProvider([("F-200", 2)])).extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
