@@ -217,6 +217,8 @@ def test_duplicate_extracted_sku_cannot_reuse_source_quantity():
     assert all(item.product_reference is None for item in extraction.items)
     assert all(item.quantity is None for item in extraction.items)
     assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
 @pytest.mark.parametrize(
     ("body", "items", "expected_quantities"),
     [
