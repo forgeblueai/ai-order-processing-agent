@@ -551,6 +551,11 @@ def test_codex_followup_scope_regressions(body, items, expected_quantities):
             [None, 3],
         ),
         (
+            "Please order 2 F-200 but do not order 2 of these, and order 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+        ),
+        (
             "We do not need 2 F-200 or want 3 PV-10.",
             [("F-200", 2), ("PV-10", 3)],
             [None, None],
