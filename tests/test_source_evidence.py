@@ -649,3 +649,51 @@ def test_sku_tokens_do_not_reset_negation_scope(
 
     assert extraction.requires_clarification is requires_clarification
     assert [item.quantity for item in extraction.items] == expected_quantities
+
+
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities", "requires_review"),
+    [
+        (
+            "Please order 2 F-200 to avoid delays and 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, 3],
+            False,
+        ),
+        (
+            "We do not need 2 F-200 and want to avoid 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, None],
+            True,
+        ),
+        (
+            "Please order 2 F-200 to avoid 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, None],
+            True,
+        ),
+    ],
+)
+def test_purpose_avoid_does_not_negate_an_unrelated_later_sku(
+    body, items, expected_quantities, requires_review
+):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is requires_review
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    outcome = process_order(payload, extractor=extractor)
+    if requires_review:
+        assert outcome.status == OrderStatus.REQUIRES_REVIEW
+
+
+def test_identifier_abbreviation_periods_remain_correct_in_long_punctuation_heavy_text():
+    body = ("Older note. " * 1_500) + "PO. 45 P-500 was quoted."
+    payload = OrderProcessRequest(subject="Reference message", body=body)
+    extractor = LLMOrderExtractor(FixedProvider([("P-500", 45)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
