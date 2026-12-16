@@ -427,3 +427,70 @@ def test_inflected_negation_verbs_block_quantity_evidence(body):
 
     assert extraction.requires_clarification is True
     assert extraction.items[0].quantity is None
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities", "requires_review"),
+    [
+        (
+            "2 F-200, which we don't need.",
+            [("F-200", 2)],
+            [None],
+            True,
+        ),
+        (
+            "2 F-200 should not be ordered.",
+            [("F-200", 2)],
+            [None],
+            True,
+        ),
+        (
+            "2 F-200 but 3 PV-10 which we don't need.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, None],
+            True,
+        ),
+        (
+            "Invoice no: 123, please send 2 F-200.",
+            [("F-200", 2)],
+            [2],
+            False,
+        ),
+        (
+            "PO no 123, please send 2 F-200.",
+            [("F-200", 2)],
+            [2],
+            False,
+        ),
+        (
+            "We don't need the old PO. Please send 2 F-200.",
+            [("F-200", 2)],
+            [2],
+            False,
+        ),
+        (
+            "We rejected 2 F-200.",
+            [("F-200", 2)],
+            [None],
+            True,
+        ),
+        (
+            "We cancelled 2 F-200.",
+            [("F-200", 2)],
+            [None],
+            True,
+        ),
+    ],
+)
+def test_codex_review_negation_and_identifier_regressions(
+    body, items, expected_quantities, requires_review
+):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is requires_review
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    outcome = process_order(payload, extractor=extractor)
+    if requires_review:
+        assert outcome.status == OrderStatus.REQUIRES_REVIEW
+
