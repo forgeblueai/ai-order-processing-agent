@@ -110,7 +110,13 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     """Check negation in the current item's scope, not elsewhere in its clause."""
     clause_start, clause_end = _clause_bounds(text, mention.start())
     prefix = text[clause_start:mention.start()]
-    resets = list(_NEGATION_SCOPE_RESETS.finditer(prefix))
+    # SKU text is data, not a clause connector: BUT-1 must not reset scope at "but".
+    prefix_for_resets = _EXPLICIT_SKU_TOKEN.sub(
+        lambda match: " " * len(match.group(0)),
+        prefix,
+    )
+    resets = list(_NEGATION_SCOPE_RESETS.finditer(prefix_for_resets))
+    # Masking preserves offsets, so reset positions still index the original prefix.
     scope_start = resets[-1].end() if resets else 0
 
     # "rather than" introduces an alternative, not a fresh positive order.
