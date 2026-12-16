@@ -668,29 +668,6 @@ def test_sku_tokens_do_not_reset_negation_scope(
 
 
 @pytest.mark.parametrize(
-    ("body", "items", "expected_quantities", "requires_review"),
-    [
-        (
-            "Please order 2 F-200 to avoid delays and 3 PV-10.",
-            [("F-200", 2), ("PV-10", 3)],
-            [2, 3],
-            False,
-        ),
-        (
-            "We do not need 2 F-200 and want to avoid 3 PV-10.",
-            [("F-200", 2), ("PV-10", 3)],
-            [None, None],
-            True,
-        ),
-        (
-            "Please order 2 F-200 to avoid 3 PV-10.",
-            [("F-200", 2), ("PV-10", 3)],
-            [2, None],
-            True,
-        ),
-    ],
-)
-@pytest.mark.parametrize(
     "body",
     [
         "F-200 x 2 is unneeded.",
@@ -738,6 +715,30 @@ def test_then_positive_directive_and_except_exclusion_scope(
     outcome = process_order(payload, extractor=extractor)
     if requires_review:
         assert outcome.status == OrderStatus.REQUIRES_REVIEW
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities", "requires_review"),
+    [
+        (
+            "Please order 2 F-200 to avoid delays and 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, 3],
+            False,
+        ),
+        (
+            "We do not need 2 F-200 and want to avoid 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, None],
+            True,
+        ),
+        (
+            "Please order 2 F-200 to avoid 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, None],
+            True,
+        ),
+    ],
+)
 
 def test_purpose_avoid_does_not_negate_an_unrelated_later_sku(
     body, items, expected_quantities, requires_review
