@@ -42,7 +42,7 @@ def test_real_qwen_provider_contract_diagnostic(
     try:
         extraction = real_qwen_extractor.extract(PAYLOAD)
     except Exception as exc:
-        message = str(exc).replace("\\n", " ")[:500]
+        message = str(exc).replace("\n", " ")[:500]
         pytest.fail(f"real LLM provider contract failed: {type(exc).__name__}: {message}")
 
     assert extraction.items, "real LLM returned no extracted items"
