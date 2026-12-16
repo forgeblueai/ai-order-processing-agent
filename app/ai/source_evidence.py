@@ -27,11 +27,11 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\\b(?:but|however|yet|except|instead)\\b"
-    r"|\\band\\s+(?:(?:we|i)\\s+)?"
-    r"(?:need|want|require|order|request|send|please\\s+send|would\\s+like)\\b"
-    r"|,\\s*(?:(?:we|i)\\s+)?(?:please\\s+)?"
-    r"(?:need|want|require|order|request|send)\\b",
+    r"\b(?:but|however|yet|except|instead)\b"
+    r"|\band\s+(?:(?:we|i)\s+)?"
+    r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
+    r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?"
+    r"(?:need|want|require|order|request|send)\b",
     flags=re.IGNORECASE,
 )
 _IDENTIFIER_LABEL_NO = re.compile(
@@ -135,9 +135,9 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     # scan so another item's negation cannot invalidate the current SKU.
     suffix = text[mention.end():clause_end]
     # "to avoid X" can state an affirmative purpose, not rejection of the SKU.
-    suffix = re.sub(r"\\bto\\s+avoid(?:ed|s|ing)?\\b", " ", suffix, flags=re.IGNORECASE)
+    suffix = re.sub(r"\bto\s+avoid(?:ed|s|ing)?\b", " ", suffix, flags=re.IGNORECASE)
     suffix = re.sub(
-        r"^\\s*(?:[x×]\\s*|qty\\s*[:=]?\\s*)[1-9][0-9]{0,5}(?![\\w.])",
+        r"^\s*(?:[x×]\s*|qty\s*[:=]?\s*)[1-9][0-9]{0,5}(?![\w.])",
         "",
         suffix,
         count=1,
