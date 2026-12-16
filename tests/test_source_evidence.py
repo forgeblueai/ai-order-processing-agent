@@ -674,6 +674,8 @@ def test_sku_tokens_do_not_reset_negation_scope(
         "F-200 x 2 is unnecessary.",
         "F-200 x 2 are unneeded.",
         "F-200 x 2 was unnecessary.",
+        "F-200 x 2 is definitely unnecessary.",
+        "F-200 x 2 is probably unneeded.",
     ],
 )
 def test_post_reference_rejection_adjectives_after_linking_verbs(body):

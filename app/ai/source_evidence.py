@@ -41,7 +41,9 @@ _IDENTIFIER_LABEL_NO = re.compile(
     flags=re.IGNORECASE,
 )
 _POST_REFERENCE_NEGATION = re.compile(
-    r"^\s*(?:(?:(?:is|are|was|were|has|have|will\s+be|must\s+be)\s+(?:not|unneeded|unnecessary))\b"
+    r"^\s*(?:(?:(?:is|are|was|were|has|have|will\s+be|must\s+be)\s+"
+    r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe)\s+){0,3}"
+    r"(?:not|unneeded|unnecessary))\b"
     r"|(?:(?:isn't|aren't|wasn't|weren't|hasn't|haven't|won't\s+be|mustn't\s+be)\b)"
     r"|(?:not|never|unneeded|unnecessary)\b)",
     flags=re.IGNORECASE,
