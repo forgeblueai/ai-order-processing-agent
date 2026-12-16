@@ -116,7 +116,7 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     # "rather than" introduces an alternative, not a fresh positive order.
     # A later explicit positive directive starts a new scope and is not tainted.
     active_prefix = prefix[scope_start:]
-    if re.search(r"\\brather\\s+than\\b", active_prefix, flags=re.IGNORECASE):
+    if re.search(r"\brather\s+than\b", active_prefix, flags=re.IGNORECASE):
         return True
 
     negation_scope = _IDENTIFIER_LABEL_NO.sub(
