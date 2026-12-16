@@ -329,6 +329,19 @@ def test_identifier_no_abbreviation_is_not_treated_as_negation(body, sku, quanti
     assert extraction.items[0].quantity == quantity
 
 
+def test_discard_does_not_poison_a_later_positive_sku_request():
+    payload = OrderProcessRequest(
+        subject="Order",
+        body="Please discard 2 F-200 but order 3 PV-10.",
+    )
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2), ("PV-10", 3)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == [None, 3]
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -340,6 +353,7 @@ def test_identifier_no_abbreviation_is_not_treated_as_negation(body, sku, quanti
         "Please reject 2 F-200.",
         "Please cancel 2 F-200.",
         "Please refuse 2 F-200.",
+        "Please discard 2 F-200.",
         "We do not need 2 F-200 and want to avoid 3 PV-10.",
     ],
 )
