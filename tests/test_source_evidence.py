@@ -691,6 +691,25 @@ def test_sku_tokens_do_not_reset_negation_scope(
     ],
 )
 @pytest.mark.parametrize(
+    "body",
+    [
+        "F-200 x 2 is unneeded.",
+        "F-200 x 2 is unnecessary.",
+        "F-200 x 2 are unneeded.",
+        "F-200 x 2 was unnecessary.",
+    ],
+)
+def test_post_reference_rejection_adjectives_after_linking_verbs(body):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
     ("body", "items", "expected_quantities", "requires_review"),
     [
         (
@@ -719,26 +738,6 @@ def test_then_positive_directive_and_except_exclusion_scope(
     outcome = process_order(payload, extractor=extractor)
     if requires_review:
         assert outcome.status == OrderStatus.REQUIRES_REVIEW
-
-
-@pytest.mark.parametrize(
-    "body",
-    [
-        "F-200 x 2 is unneeded.",
-        "F-200 x 2 is unnecessary.",
-        "F-200 x 2 are unneeded.",
-        "F-200 x 2 was unnecessary.",
-    ],
-)
-def test_post_reference_rejection_adjectives_after_linking_verbs(body):
-    payload = OrderProcessRequest(subject="Order", body=body)
-    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2)]))
-    extraction = extractor.extract(payload)
-
-    assert extraction.requires_clarification is True
-    assert extraction.items[0].quantity is None
-    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
-
 
 def test_purpose_avoid_does_not_negate_an_unrelated_later_sku(
     body, items, expected_quantities, requires_review
