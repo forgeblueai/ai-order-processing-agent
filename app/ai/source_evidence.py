@@ -72,13 +72,20 @@ def _mentioned_reference(text: str, reference: str) -> list[re.Match[str]]:
 
 def _clause_bounds(text: str, position: int) -> tuple[int, int]:
     """Return the punctuation-delimited clause containing a match."""
+    # Periods in common labels such as "no." are abbreviations, not sentence ends.
+    boundary_text = re.sub(
+        r"\b(?:no|ref|qty|po)\.",
+        lambda match: match.group(0)[:-1] + " ",
+        text,
+        flags=re.IGNORECASE,
+    )
     start = max(
-        (text.rfind(boundary, 0, position) for boundary in _CLAUSE_BOUNDARIES),
+        (boundary_text.rfind(boundary, 0, position) for boundary in _CLAUSE_BOUNDARIES),
         default=-1,
     ) + 1
     ends = [
         end
-        for end in (text.find(boundary, position) for boundary in _CLAUSE_BOUNDARIES)
+        for end in (boundary_text.find(boundary, position) for boundary in _CLAUSE_BOUNDARIES)
         if end != -1
     ]
     return start, min(ends) if ends else len(text)
