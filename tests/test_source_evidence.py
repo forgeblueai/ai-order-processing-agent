@@ -494,3 +494,46 @@ def test_codex_review_negation_and_identifier_regressions(
     if requires_review:
         assert outcome.status == OrderStatus.REQUIRES_REVIEW
 
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities"),
+    [
+        (
+            "Please order 2 F-200 rather than 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, None],
+        ),
+        (
+            "Please order 2 F-200 but we do not need it.",
+            [("F-200", 2)],
+            [None],
+        ),
+        (
+            "Please order 2 F-200 but we don't need it.",
+            [("F-200", 2)],
+            [None],
+        ),
+        (
+            "We need 2 SKIP-5 and 3 F-200.",
+            [("SKIP-5", 2), ("F-200", 3)],
+            [2, 3],
+        ),
+        (
+            "We need 2 F-200 but do not need 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, None],
+        ),
+    ],
+)
+def test_codex_followup_scope_regressions(body, items, expected_quantities):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is (None in expected_quantities)
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    outcome = process_order(payload, extractor=extractor)
+    if None in expected_quantities:
+        assert outcome.status == OrderStatus.REQUIRES_REVIEW
+    else:
+        assert outcome.status != OrderStatus.REQUIRES_REVIEW
