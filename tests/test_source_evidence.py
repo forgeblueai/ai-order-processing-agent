@@ -578,3 +578,40 @@ def test_po_abbreviation_period_identifier_is_not_quantity_evidence():
     assert extraction.requires_clarification is True
     assert extraction.items[0].quantity is None
     assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities", "requires_review"),
+    [
+        (
+            "Please order 2 F-200 rather than 3 PV-10 and order 4 F-300.",
+            [("F-200", 2), ("PV-10", 3), ("F-300", 4)],
+            [2, None, 4],
+            True,
+        ),
+        (
+            "We do not need 2 F-200, please send 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+            True,
+        ),
+        (
+            "Please order 2 F-200 to avoid production delays.",
+            [("F-200", 2)],
+            [2],
+            False,
+        ),
+    ],
+)
+def test_codex_followup_scope_and_purpose_regressions(
+    body, items, expected_quantities, requires_review
+):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is requires_review
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    outcome = process_order(payload, extractor=extractor)
+    if requires_review:
+        assert outcome.status == OrderStatus.REQUIRES_REVIEW
