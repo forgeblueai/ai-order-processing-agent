@@ -27,7 +27,7 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\\b(?:but|however|yet|except|instead)\\b"
+    r"\b(?:but|however|yet|except|instead)\b"
     r"|\b(?:and|or)\s+(?:(?:we|i)\s+)?"
     r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b",
     flags=re.IGNORECASE,
@@ -112,7 +112,7 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
 
     # "rather than" introduces an alternative, not a fresh positive order.
     # Abstain on that alternative instead of accepting its quantity.
-    if re.search(r"\\brather\\s+than\\b", prefix, flags=re.IGNORECASE):
+    if re.search(r"\brather\s+than\b", prefix, flags=re.IGNORECASE):
         return True
 
     negation_scope = _IDENTIFIER_LABEL_NO.sub(
