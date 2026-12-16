@@ -217,3 +217,72 @@ def test_duplicate_extracted_sku_cannot_reuse_source_quantity():
     assert all(item.product_reference is None for item in extraction.items)
     assert all(item.quantity is None for item in extraction.items)
     assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities"),
+    [
+        (
+            "We need 2 F-200 but do not need 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [2, None],
+        ),
+        (
+            "We do not need 2 F-200 but need 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200 and 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, None],
+        ),
+    ],
+)
+def test_negation_is_scoped_to_the_relevant_sku(body, items, expected_quantities):
+    payload = OrderProcessRequest(subject="Synthetic order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+def test_direct_post_reference_negation_blocks_its_own_sku():
+    payload = OrderProcessRequest(
+        subject="Order",
+        body="F-200 x 2 is not needed.",
+    )
+    extraction = LLMOrderExtractor(FixedProvider([("F-200", 2)])).extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
+
+
+@pytest.mark.parametrize(
+    ("body", "sku", "quantity"),
+    [
+        ("Batch number 20 F-200 is on hold.", "F-200", 20),
+        ("Invoice no. 3 PV-10 is attached.", "PV-10", 3),
+        ("PO number 45 P-500 was quoted.", "P-500", 45),
+        ("Order number 7 F-200 was discussed.", "F-200", 7),
+    ],
+)
+def test_identifier_numbers_are_not_order_quantities(body, sku, quantity):
+    payload = OrderProcessRequest(subject="Reference message", body=body)
+    extractor = LLMOrderExtractor(FixedProvider([(sku, quantity)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+def test_real_order_quantity_is_preserved_when_unrelated_batch_number_is_present():
+    payload = OrderProcessRequest(
+        subject="Order",
+        body="Please order 2 F-200. Batch number 20.",
+    )
+    extraction = LLMOrderExtractor(FixedProvider([("F-200", 2)])).extract(payload)
+
+    assert extraction.requires_clarification is False
+    assert extraction.items[0].quantity == 2

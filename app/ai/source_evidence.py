@@ -22,6 +22,23 @@ _NEGATION = re.compile(
     r"\b(?:not|no|never|without|neither|nor|[a-z]+n't)\b",
     flags=re.IGNORECASE,
 )
+
+_NEGATION_SCOPE_RESETS = re.compile(
+    r"\b(?:but|however|yet|except|instead|rather\s+than)\b",
+    flags=re.IGNORECASE,
+)
+_POST_REFERENCE_NEGATION = re.compile(
+    r"^\s*(?:(?:is|are|was|were|has|have|will\s+be|must\s+be|isn't|aren't|wasn't|weren't)\s+)?"
+    r"(?:not|never|unneeded|unnecessary)\b",
+    flags=re.IGNORECASE,
+)
+_NON_QUANTITY_CONTEXT = re.compile(
+    r"\b(?:batch|lot|invoice|purchase\s+order|po|reference|ref|serial|ticket|case|"
+    r"tracking|shipment|account|customer|page|version|date|year)\s*"
+    r"(?:(?:number|no\.?|#|id)\s*)?[:#-]?\s*$"
+    r"|\border\s+(?:number|no\.?|#|id)\s*[:#-]?\s*$",
+    flags=re.IGNORECASE,
+)
 _QUANTITY_BEFORE_REFERENCE = re.compile(
     r"(?<![\w.])(?P<quantity>[1-9][0-9]{0,5})\s*"
     r"(?:[x×]\s*)?(?:(?:units?|pieces?|items?)\s+of\s*)?$",
@@ -67,6 +84,22 @@ def _clause_bounds(text: str, position: int) -> tuple[int, int]:
     return start, min(ends) if ends else len(text)
 
 
+def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
+    """Check negation in the current item's scope, not elsewhere in its clause."""
+    clause_start, clause_end = _clause_bounds(text, mention.start())
+    prefix = text[clause_start:mention.start()]
+    resets = list(_NEGATION_SCOPE_RESETS.finditer(prefix))
+    scope_start = resets[-1].end() if resets else 0
+
+    if _NEGATION.search(prefix[scope_start:]):
+        return True
+
+    # Also handle direct predicates such as "F-200 is not needed", without
+    # allowing a later coordinated item's negation to poison this reference.
+    suffix = text[mention.end():clause_end]
+    return bool(_POST_REFERENCE_NEGATION.match(suffix))
+
+
 def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
     """Require one unambiguous, positive quantity directly bound to every mention.
 
@@ -80,13 +113,16 @@ def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
 
     for mention in mentions:
         clause_start, clause_end = _clause_bounds(without_prices, mention.start())
-        clause = without_prices[clause_start:clause_end]
-        if _NEGATION.search(clause):
+        if _is_negated_reference(without_prices, mention):
             return False
 
         before = without_prices[clause_start:mention.start()]
         after = without_prices[mention.end():clause_end]
         before_match = _QUANTITY_BEFORE_REFERENCE.search(before)
+        if before_match is not None:
+            quantity_context = before[:before_match.start()]
+            if _NON_QUANTITY_CONTEXT.search(quantity_context):
+                before_match = None
         after_match = _QUANTITY_AFTER_REFERENCE.match(after)
         candidates = [
             int(match.group("quantity"))
