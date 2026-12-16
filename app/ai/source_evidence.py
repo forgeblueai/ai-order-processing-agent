@@ -68,7 +68,7 @@ _REJECTION_QUANTITY = re.compile(
     flags=re.IGNORECASE,
 )
 _POSITIVE_ORDER_DIRECTIVE_AFTER_CONTRAST = re.compile(
-    r"\band\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
+    r"\b(?:and|then)\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
     r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?(?:need|want|require|order|request|send)\b",
     flags=re.IGNORECASE,
 )

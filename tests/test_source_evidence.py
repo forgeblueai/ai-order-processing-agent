@@ -701,6 +701,12 @@ def test_post_reference_rejection_adjectives_after_linking_verbs(body):
             [2, None],
             True,
         ),
+        (
+            "Please order 2 F-200 but we do not need 2 units, then send 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+            True,
+        ),
     ],
 )
 def test_then_positive_directive_and_except_exclusion_scope(
