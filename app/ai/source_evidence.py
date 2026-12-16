@@ -19,8 +19,10 @@ _QUOTED_TEXT = re.compile(
     flags=re.DOTALL,
 )
 _NEGATION = re.compile(
-    r"\b(?:not|no|never|without|neither|nor|avoid|skip|exclude|omit|decline|"
-    r"reject|cancel|refuse|discard|[a-z]+n't)\b",
+    r"\b(?:not|no|never|without|neither|nor|avoid(?:ed|s|ing)?|skip(?:ped|s|ping)?|"
+    r"exclud(?:e|es|ed|ing)|omit(?:s|ted|ting)?|declin(?:e|es|ed|ing)|"
+    r"reject(?:ed|s|ing)?|cancel(?:led|ed|s|ing)?|refus(?:e|es|ed|ing)|"
+    r"discard(?:ed|s|ing)?|[a-z]+n't)\b",
     flags=re.IGNORECASE,
 )
 
@@ -32,7 +34,8 @@ _NEGATION_SCOPE_RESETS = re.compile(
 )
 _IDENTIFIER_LABEL_NO = re.compile(
     r"\b(batch|lot|invoice|purchase\s+order|po|order|reference|ref|serial|"
-    r"ticket|case|tracking|shipment|account|customer|page|version|date|year)\s+no\.",
+    r"ticket|case|tracking|shipment|account|customer|page|version|date|year)"
+    r"\s+no\.?(?=\s*[:#-]?\s*\d)",
     flags=re.IGNORECASE,
 )
 _POST_REFERENCE_NEGATION = re.compile(
@@ -81,20 +84,15 @@ def _mentioned_reference(text: str, reference: str) -> list[re.Match[str]]:
 
 def _clause_bounds(text: str, position: int) -> tuple[int, int]:
     """Return the punctuation-delimited clause containing a match."""
-    # Periods in common labels such as "no." are abbreviations, not sentence ends.
-    boundary_text = re.sub(
-        r"\b(?:no|ref|qty|po)\.",
-        lambda match: match.group(0)[:-1] + " ",
-        text,
-        flags=re.IGNORECASE,
-    )
+    # Preserve real sentence boundaries, including periods after abbreviations.
+    # Identifier-label "no." is neutralized separately before negation matching.
     start = max(
-        (boundary_text.rfind(boundary, 0, position) for boundary in _CLAUSE_BOUNDARIES),
+        (text.rfind(boundary, 0, position) for boundary in _CLAUSE_BOUNDARIES),
         default=-1,
     ) + 1
     ends = [
         end
-        for end in (boundary_text.find(boundary, position) for boundary in _CLAUSE_BOUNDARIES)
+        for end in (text.find(boundary, position) for boundary in _CLAUSE_BOUNDARIES)
         if end != -1
     ]
     return start, min(ends) if ends else len(text)
@@ -124,7 +122,14 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
         count=1,
         flags=re.IGNORECASE,
     )
-    return bool(_POST_REFERENCE_NEGATION.match(suffix))
+    if _POST_REFERENCE_NEGATION.match(suffix):
+        return True
+
+    # A quantity-first item can be rejected later in its trailing phrase.
+    # Stop at an explicit scope reset so a later item's negation cannot leak back.
+    resets = list(_NEGATION_SCOPE_RESETS.finditer(suffix))
+    suffix_scope = suffix[:resets[0].start()] if resets else suffix
+    return bool(_NEGATION.search(suffix_scope))
 
 
 def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
