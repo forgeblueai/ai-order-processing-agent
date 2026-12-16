@@ -62,6 +62,31 @@ _QUANTITY_AFTER_REFERENCE = re.compile(
     r"(?P<quantity>[1-9][0-9]{0,5})(?![\w.])",
     flags=re.IGNORECASE,
 )
+
+
+def _mask_unrelated_purpose_avoid(prefix: str) -> str:
+    """Do not treat an unrelated 'to avoid X and [quantity]' purpose as negation.
+
+    Preserve 'avoid' when it directly governs the quantity for the current SKU
+    (for example, 'want to avoid 3 PV-10'). Only mask the purpose verb when an
+    intervening conjunction separates its object from the SKU-bound quantity.
+    """
+    quantity = _QUANTITY_BEFORE_REFERENCE.search(prefix)
+    if quantity is None:
+        return prefix
+
+    masked = list(prefix)
+    for match in re.finditer(
+        r"\bto\s+avoid(?:ed|s|ing)?\b",
+        prefix,
+        flags=re.IGNORECASE,
+    ):
+        if re.search(r"\band\b", prefix[match.end():quantity.start()], flags=re.IGNORECASE):
+            for index in range(match.start(), match.end()):
+                masked[index] = " "
+    return "".join(masked)
+
+
 _CLAUSE_BOUNDARIES = ".!?;\n"
 
 
@@ -85,11 +110,13 @@ def _mentioned_reference(text: str, reference: str) -> list[re.Match[str]]:
 
 def _is_identifier_abbreviation_period(text: str, position: int) -> bool:
     """A label period is non-terminal only when it introduces a numeric ID."""
-    prefix = text[:position]
-    if not re.search(r"\b(?:no|ref|qty|po)$", prefix, flags=re.IGNORECASE):
+    # The identifier token is at most three characters; inspecting this
+    # bounded tail keeps punctuation-heavy messages linear instead of
+    # rescanning the entire prefix for every period.
+    prefix_tail = text[max(0, position - 4):position]
+    if not re.search(r"\b(?:no|ref|qty|po)$", prefix_tail, flags=re.IGNORECASE):
         return False
     return bool(re.match(r"\s*[:#-]?\s*\d", text[position + 1:]))
-
 
 def _clause_bounds(text: str, position: int) -> tuple[int, int]:
     """Return the punctuation-delimited clause containing a match."""
@@ -129,6 +156,9 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
         lambda match: match.group(1),
         prefix[scope_start:],
     )
+    # A purpose phrase such as "to avoid delays and 3 PV-10" must not reject
+    # the later SKU; a direct "to avoid 3 PV-10" remains a rejection.
+    negation_scope = _mask_unrelated_purpose_avoid(negation_scope)
     # SKU strings are identifiers; words such as SKIP in SKIP-5 are not verbs.
     negation_scope = _EXPLICIT_SKU_TOKEN.sub(
         lambda match: " " * len(match.group(0)),
