@@ -19,7 +19,8 @@ _QUOTED_TEXT = re.compile(
     flags=re.DOTALL,
 )
 _NEGATION = re.compile(
-    r"\b(?:not|no|never|without|neither|nor|[a-z]+n't)\b",
+    r"\b(?:not|no|never|without|neither|nor|avoid|skip|exclude|omit|decline|"
+    r"reject|cancel|refuse|discard|[a-z]+n't)\b",
     flags=re.IGNORECASE,
 )
 
