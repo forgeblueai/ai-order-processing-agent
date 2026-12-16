@@ -103,6 +103,7 @@ def _clause_bounds(text: str, position: int) -> tuple[int, int]:
         return start, index
     return start, len(text)
 
+
 def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     """Check negation in the current item's scope, not elsewhere in its clause."""
     clause_start, clause_end = _clause_bounds(text, mention.start())
@@ -127,9 +128,8 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     if _NEGATION.search(negation_scope):
         return True
 
-    # Inspect the suffix belonging to this item. Stop before a later SKU and
-    # before an explicit coordination reset, so another item's negation cannot
-    # invalidate the current SKU.
+    # Inspect only the suffix belonging to this item. A later SKU bounds the
+    # scan so another item's negation cannot invalidate the current SKU.
     suffix = text[mention.end():clause_end]
     suffix = re.sub(
         r"^\s*(?:[x×]\s*|qty\s*[:=]?\s*)[1-9][0-9]{0,5}(?![\w.])",
@@ -144,6 +144,7 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     # Do not stop at contrast words here: a contrast may reject this same SKU
     # ("order 2 F-200 but we do not need it"). A later SKU already bounds scope.
     return bool(_NEGATION.search(suffix) or _POST_REFERENCE_NEGATION.match(suffix))
+
 
 def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
     """Require one unambiguous, positive quantity directly bound to every mention.
