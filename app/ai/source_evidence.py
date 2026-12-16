@@ -27,9 +27,11 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\b(?:but|however|yet|except|instead)\b"
-    r"|\band\s+(?:(?:we|i)\s+)?"
-    r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b",
+    r"\\b(?:but|however|yet|except|instead)\\b"
+    r"|\\band\\s+(?:(?:we|i)\\s+)?"
+    r"(?:need|want|require|order|request|send|please\\s+send|would\\s+like)\\b"
+    r"|,\\s*(?:(?:we|i)\\s+)?(?:please\\s+)?"
+    r"(?:need|want|require|order|request|send)\\b",
     flags=re.IGNORECASE,
 )
 _IDENTIFIER_LABEL_NO = re.compile(
@@ -112,8 +114,9 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     scope_start = resets[-1].end() if resets else 0
 
     # "rather than" introduces an alternative, not a fresh positive order.
-    # Abstain on that alternative instead of accepting its quantity.
-    if re.search(r"\brather\s+than\b", prefix, flags=re.IGNORECASE):
+    # A later explicit positive directive starts a new scope and is not tainted.
+    active_prefix = prefix[scope_start:]
+    if re.search(r"\\brather\\s+than\\b", active_prefix, flags=re.IGNORECASE):
         return True
 
     negation_scope = _IDENTIFIER_LABEL_NO.sub(
@@ -131,8 +134,10 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     # Inspect only the suffix belonging to this item. A later SKU bounds the
     # scan so another item's negation cannot invalidate the current SKU.
     suffix = text[mention.end():clause_end]
+    # "to avoid X" can state an affirmative purpose, not rejection of the SKU.
+    suffix = re.sub(r"\\bto\\s+avoid(?:ed|s|ing)?\\b", " ", suffix, flags=re.IGNORECASE)
     suffix = re.sub(
-        r"^\s*(?:[x×]\s*|qty\s*[:=]?\s*)[1-9][0-9]{0,5}(?![\w.])",
+        r"^\\s*(?:[x×]\\s*|qty\\s*[:=]?\\s*)[1-9][0-9]{0,5}(?![\\w.])",
         "",
         suffix,
         count=1,
