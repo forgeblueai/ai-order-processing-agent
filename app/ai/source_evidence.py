@@ -20,9 +20,9 @@ _QUOTED_TEXT = re.compile(
 )
 _NEGATION = re.compile(
     r"\b(?:not|no|never|without|neither|nor|avoid(?:ed|s|ing)?|skip(?:ped|s|ping)?|"
-    r"exclud(?:e|es|ed|ing)|omit(?:s|ted|ting)?|declin(?:e|es|ed|ing)|"
-    r"reject(?:ed|s|ing)?|cancel(?:led|ed|s|ing)?|refus(?:e|es|ed|ing)|"
-    r"discard(?:ed|s|ing)?|[a-z]+n't)\b",
+    r"exclude(?:d|s|ing)?|omit(?:ted|s|ting)?|decline(?:d|s|ing)?|"
+    r"reject(?:ed|s|ing)?|cancel(?:led|ed|s|ling|ing)?|"
+    r"refuse(?:d|s|ing)?|discard(?:ed|s|ing)?|[a-z]+n't)\b",
     flags=re.IGNORECASE,
 )
 
@@ -34,8 +34,7 @@ _NEGATION_SCOPE_RESETS = re.compile(
 )
 _IDENTIFIER_LABEL_NO = re.compile(
     r"\b(batch|lot|invoice|purchase\s+order|po|order|reference|ref|serial|"
-    r"ticket|case|tracking|shipment|account|customer|page|version|date|year)"
-    r"\s+no\.?(?=\s*[:#-]?\s*\d)",
+    r"ticket|case|tracking|shipment|account|customer|page|version|date|year)\s+no\.?(?=\s*[:#-]?\s*\d)",
     flags=re.IGNORECASE,
 )
 _POST_REFERENCE_NEGATION = re.compile(
@@ -82,21 +81,27 @@ def _mentioned_reference(text: str, reference: str) -> list[re.Match[str]]:
     return list(re.finditer(pattern, text, flags=re.IGNORECASE))
 
 
+def _is_identifier_abbreviation_period(text: str, position: int) -> bool:
+    """A label period is non-terminal only when it introduces a numeric ID."""
+    prefix = text[:position]
+    if not re.search(r"\b(?:no|ref|qty|po)$", prefix, flags=re.IGNORECASE):
+        return False
+    return bool(re.match(r"\s*[:#-]?\s*\d", text[position + 1:]))
+
+
 def _clause_bounds(text: str, position: int) -> tuple[int, int]:
     """Return the punctuation-delimited clause containing a match."""
-    # Preserve real sentence boundaries, including periods after abbreviations.
-    # Identifier-label "no." is neutralized separately before negation matching.
-    start = max(
-        (text.rfind(boundary, 0, position) for boundary in _CLAUSE_BOUNDARIES),
-        default=-1,
-    ) + 1
-    ends = [
-        end
-        for end in (text.find(boundary, position) for boundary in _CLAUSE_BOUNDARIES)
-        if end != -1
-    ]
-    return start, min(ends) if ends else len(text)
-
+    start = 0
+    for index, character in enumerate(text):
+        if character not in _CLAUSE_BOUNDARIES:
+            continue
+        if character == "." and _is_identifier_abbreviation_period(text, index):
+            continue
+        if index < position:
+            start = index + 1
+            continue
+        return start, index
+    return start, len(text)
 
 def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     """Check negation in the current item's scope, not elsewhere in its clause."""
@@ -112,8 +117,9 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     if _NEGATION.search(negation_scope):
         return True
 
-    # Also handle direct predicates such as "F-200 is not needed", without
-    # allowing a later coordinated item's negation to poison this reference.
+    # Inspect the suffix belonging to this item. Stop before a later SKU and
+    # before an explicit coordination reset, so another item's negation cannot
+    # invalidate the current SKU.
     suffix = text[mention.end():clause_end]
     suffix = re.sub(
         r"^\s*(?:[x×]\s*|qty\s*[:=]?\s*)[1-9][0-9]{0,5}(?![\w.])",
@@ -122,15 +128,13 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
         count=1,
         flags=re.IGNORECASE,
     )
-    if _POST_REFERENCE_NEGATION.match(suffix):
-        return True
-
-    # A quantity-first item can be rejected later in its trailing phrase.
-    # Stop at an explicit scope reset so a later item's negation cannot leak back.
-    resets = list(_NEGATION_SCOPE_RESETS.finditer(suffix))
-    suffix_scope = suffix[:resets[0].start()] if resets else suffix
-    return bool(_NEGATION.search(suffix_scope))
-
+    next_reference = _EXPLICIT_SKU_TOKEN.search(suffix)
+    if next_reference is not None:
+        suffix = suffix[:next_reference.start()]
+    reset = _NEGATION_SCOPE_RESETS.search(suffix)
+    if reset is not None:
+        suffix = suffix[:reset.start()]
+    return bool(_NEGATION.search(suffix) or _POST_REFERENCE_NEGATION.match(suffix))
 
 def _quantity_near_reference(text: str, reference: str, quantity: int) -> bool:
     """Require one unambiguous, positive quantity directly bound to every mention.
