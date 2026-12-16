@@ -140,9 +140,30 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     )
     next_reference = _EXPLICIT_SKU_TOKEN.search(suffix)
     if next_reference is not None:
-        suffix = suffix[:next_reference.start()]
-    # Do not stop at contrast words here: a contrast may reject this same SKU
-    # ("order 2 F-200 but we do not need it"). A later SKU already bounds scope.
+        item_suffix = suffix[:next_reference.start()]
+        contrast = re.search(
+            r"\\b(?:but|however|yet|except|instead)\\b",
+            item_suffix,
+            flags=re.IGNORECASE,
+        )
+        if contrast is not None:
+            after_contrast = item_suffix[contrast.end():]
+            refers_to_same_item = re.search(
+                r"\\b(?:it|this|that|same)\\b",
+                after_contrast,
+                flags=re.IGNORECASE,
+            )
+            quantity_for_next_item = re.search(
+                r"(?<![\\w.])[1-9][0-9]{0,5}(?![\\w.])",
+                after_contrast,
+            )
+            # A quantity before the next SKU after a contrast belongs to that
+            # next item, unless a pronoun explicitly keeps the rejection on
+            # the current item ("but we do not need it; send 3 PV-10").
+            if quantity_for_next_item is not None and refers_to_same_item is None:
+                item_suffix = item_suffix[:contrast.start()]
+        suffix = item_suffix
+    # Without a later SKU, a post-contrast rejection still belongs to this item.
     return bool(_NEGATION.search(suffix) or _POST_REFERENCE_NEGATION.match(suffix))
 
 
