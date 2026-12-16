@@ -62,6 +62,15 @@ _QUANTITY_AFTER_REFERENCE = re.compile(
     r"(?P<quantity>[1-9][0-9]{0,5})(?![\w.])",
     flags=re.IGNORECASE,
 )
+_REJECTION_QUANTITY = re.compile(
+    r"(?<![\w.])[1-9][0-9]{0,5}\s*(?:units?|pieces?|items?)?\s*$",
+    flags=re.IGNORECASE,
+)
+_POSITIVE_ORDER_DIRECTIVE_AFTER_CONTRAST = re.compile(
+    r"\band\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
+    r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?(?:need|want|require|order|request|send)\b",
+    flags=re.IGNORECASE,
+)
 
 
 def _mask_unrelated_purpose_avoid(prefix: str) -> str:
@@ -198,11 +207,33 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
                 flags=re.IGNORECASE,
             )
             quantity_for_next_item = _QUANTITY_BEFORE_REFERENCE.search(item_suffix)
+            # A quantity-bearing rejection can precede a separate positive
+            # order directive for the next SKU, e.g. "do not need 2 units,
+            # and order 3 PV-10". Do not discard that rejection just because
+            # the later item has its own quantity.
+            positive_directive = _POSITIVE_ORDER_DIRECTIVE_AFTER_CONTRAST.search(
+                after_contrast
+            )
+            quantity_bearing_rejection = False
+            if positive_directive is not None:
+                rejected_segment = after_contrast[:positive_directive.start()].rstrip(
+                    " ,;"
+                )
+                later_order_segment = after_contrast[positive_directive.end():]
+                quantity_bearing_rejection = (
+                    _NEGATION.search(rejected_segment) is not None
+                    and _REJECTION_QUANTITY.search(rejected_segment) is not None
+                    and _QUANTITY_BEFORE_REFERENCE.search(later_order_segment) is not None
+                )
             # Truncate only when a quantity is syntactically bound to the next
-            # SKU, not merely because an unrelated/rejected number occurs
-            # between the contrast and that SKU. Referential language such as
-            # "those" keeps the rejection attached to the current SKU.
-            if quantity_for_next_item is not None and refers_to_same_item is None:
+            # SKU and there is no same-item rejection before a later positive
+            # directive. Referential language such as "those" also keeps the
+            # rejection attached to the current SKU.
+            if (
+                quantity_for_next_item is not None
+                and refers_to_same_item is None
+                and not quantity_bearing_rejection
+            ):
                 item_suffix = item_suffix[:contrast.start()]
         suffix = item_suffix
     # Without a later SKU, a post-contrast rejection still belongs to this item.
