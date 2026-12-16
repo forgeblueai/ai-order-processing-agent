@@ -38,9 +38,10 @@ class OllamaStructuredCompletionProvider:
             json={
                 "model": self._model,
                 "stream": False,
-                # Structured extraction needs the final schema output, not a long reasoning trace.
+                # Structured extraction needs final schema output and stable sampling.
                 "think": False,
                 "format": ExtractionResult.model_json_schema(),
+                "options": {"temperature": 0},
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_text},
