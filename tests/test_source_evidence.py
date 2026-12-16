@@ -310,3 +310,28 @@ def test_real_order_quantity_is_preserved_when_unrelated_batch_number_is_present
 
     assert extraction.requires_clarification is False
     assert extraction.items[0].quantity == 2
+
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Please avoid 2 F-200.",
+        "Please skip 2 F-200.",
+        "Please exclude 2 F-200.",
+        "Please omit 2 F-200.",
+        "Please decline 2 F-200.",
+        "Please reject 2 F-200.",
+        "Please cancel 2 F-200.",
+        "Please refuse 2 F-200.",
+        "We do not need 2 F-200 and want to avoid 3 PV-10.",
+    ],
+)
+def test_non_ordering_verbs_do_not_validate_quantity_evidence(body):
+    sku = "PV-10" if "PV-10" in body else "F-200"
+    quantity = 3 if sku == "PV-10" else 2
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extraction = LLMOrderExtractor(FixedProvider([(sku, quantity)])).extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
