@@ -314,6 +314,22 @@ def test_real_order_quantity_is_preserved_when_unrelated_batch_number_is_present
 
 
 @pytest.mark.parametrize(
+    ("body", "sku", "quantity"),
+    [
+        ("Invoice no. 3, please order 4 PV-10.", "PV-10", 4),
+        ("PO no. 45, please send 2 F-200.", "F-200", 2),
+    ],
+)
+def test_identifier_no_abbreviation_is_not_treated_as_negation(body, sku, quantity):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extraction = LLMOrderExtractor(FixedProvider([(sku, quantity)])).extract(payload)
+
+    assert extraction.requires_clarification is False
+    assert extraction.items[0].product_reference == sku
+    assert extraction.items[0].quantity == quantity
+
+
+@pytest.mark.parametrize(
     "body",
     [
         "Please avoid 2 F-200.",

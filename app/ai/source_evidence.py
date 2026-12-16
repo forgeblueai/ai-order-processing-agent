@@ -30,6 +30,11 @@ _NEGATION_SCOPE_RESETS = re.compile(
     r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b",
     flags=re.IGNORECASE,
 )
+_IDENTIFIER_LABEL_NO = re.compile(
+    r"\\b(batch|lot|invoice|purchase\\s+order|po|order|reference|ref|serial|"
+    r"ticket|case|tracking|shipment|account|customer|page|version|date|year)\\s+no\\.",
+    flags=re.IGNORECASE,
+)
 _POST_REFERENCE_NEGATION = re.compile(
     r"^\s*(?:(?:(?:is|are|was|were|has|have|will\s+be|must\s+be)\s+not)\b"
     r"|(?:(?:isn't|aren't|wasn't|weren't|hasn't|haven't|won't\s+be|mustn't\s+be)\b)"
@@ -102,7 +107,11 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     resets = list(_NEGATION_SCOPE_RESETS.finditer(prefix))
     scope_start = resets[-1].end() if resets else 0
 
-    if _NEGATION.search(prefix[scope_start:]):
+    negation_scope = _IDENTIFIER_LABEL_NO.sub(
+        lambda match: match.group(1),
+        prefix[scope_start:],
+    )
+    if _NEGATION.search(negation_scope):
         return True
 
     # Also handle direct predicates such as "F-200 is not needed", without
