@@ -33,7 +33,7 @@ _NEGATION_SCOPE_RESETS = re.compile(
     flags=re.IGNORECASE,
 )
 _IDENTIFIER_LABEL_NO = re.compile(
-    r"\b(batch|lot|invoice|purchase\s+order|po\\.?|order|reference|ref|serial|"
+    r"\b(batch|lot|invoice|purchase\s+order|po\.?|order|reference|ref|serial|"
     r"ticket|case|tracking|shipment|account|customer|page|version|date|year)\s+no\.?(?=\s*[:#-]?\s*\d)",
     flags=re.IGNORECASE,
 )
@@ -44,7 +44,7 @@ _POST_REFERENCE_NEGATION = re.compile(
     flags=re.IGNORECASE,
 )
 _NON_QUANTITY_CONTEXT = re.compile(
-    r"\b(?:batch|lot|invoice|purchase\s+order|po\\.?|reference|ref|serial|ticket|case|"
+    r"\b(?:batch|lot|invoice|purchase\s+order|po\.?|reference|ref|serial|ticket|case|"
     r"tracking|shipment|account|customer|page|version|date|year)\s*"
     r"(?:(?:number|no\.?|#|id)\s*)?[:#-]?\s*$"
     r"|\border\s+(?:number|no\.?|#|id)\s*[:#-]?\s*$",
