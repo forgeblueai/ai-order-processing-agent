@@ -540,3 +540,41 @@ def test_codex_followup_scope_regressions(body, items, expected_quantities):
     outcome = process_order(payload, extractor=extractor)
     if None in expected_quantities:
         assert outcome.status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
+    ("body", "items", "expected_quantities"),
+    [
+        (
+            "Please order 2 F-200 but do not order 2 of those, and order 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200 or want 3 PV-10.",
+            [("F-200", 2), ("PV-10", 3)],
+            [None, None],
+        ),
+    ],
+)
+def test_codex_followup_rejection_and_or_scope_regressions(body, items, expected_quantities):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider(items))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+def test_po_abbreviation_period_identifier_is_not_quantity_evidence():
+    payload = OrderProcessRequest(
+        subject="Reference message",
+        body="PO. 45 P-500 was quoted.",
+    )
+    extractor = LLMOrderExtractor(FixedProvider([("P-500", 45)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert extraction.items[0].quantity is None
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
