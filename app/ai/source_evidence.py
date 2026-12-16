@@ -142,19 +142,19 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     if next_reference is not None:
         item_suffix = suffix[:next_reference.start()]
         contrast = re.search(
-            r"\\b(?:but|however|yet|except|instead)\\b",
+            r"\b(?:but|however|yet|except|instead)\b",
             item_suffix,
             flags=re.IGNORECASE,
         )
         if contrast is not None:
             after_contrast = item_suffix[contrast.end():]
             refers_to_same_item = re.search(
-                r"\\b(?:it|this|that|same)\\b",
+                r"\b(?:it|this|that|same)\b",
                 after_contrast,
                 flags=re.IGNORECASE,
             )
             quantity_for_next_item = re.search(
-                r"(?<![\\w.])[1-9][0-9]{0,5}(?![\\w.])",
+                r"(?<![\w.])[1-9][0-9]{0,5}(?![\w.])",
                 after_contrast,
             )
             # A quantity before the next SKU after a contrast belongs to that
