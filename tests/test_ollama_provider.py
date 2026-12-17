@@ -45,3 +45,117 @@ def test_ollama_provider_fails_closed_when_local_runtime_is_unavailable() -> Non
     )
     with pytest.raises(httpx.HTTPStatusError):
         provider.complete(system_prompt="system", user_text="50 F-200")
+
+
+class _ChunkedStream(httpx.SyncByteStream):
+    def __init__(self, content: bytes) -> None:
+        self._content = content
+
+    def __iter__(self):
+        midpoint = len(self._content) // 2
+        yield self._content[:midpoint]
+        yield self._content[midpoint:]
+
+    def close(self) -> None:
+        pass
+
+
+def _oversized_completion_body() -> bytes:
+    # The inner content remains valid JSON while the HTTP response exceeds 1 MiB.
+    content = "{}" + (" " * (1024 * 1024))
+    return json.dumps({"message": {"content": content}}).encode("utf-8")
+
+
+def test_ollama_provider_rejects_gzip_response_before_content_decoding() -> None:
+    import gzip
+
+    body = json.dumps({"message": {"content": "{}"}}).encode("utf-8")
+    compressed_body = gzip.compress(body)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "Content-Type": "application/json",
+                "Content-Encoding": "gzip",
+            },
+            content=compressed_body,
+        )
+
+    provider = OllamaStructuredCompletionProvider(client=_client(handler))
+
+    with pytest.raises(RuntimeError, match="Content-Encoding"):
+        provider.complete(system_prompt="system", user_text="50 F-200")
+
+
+def test_ollama_provider_rejects_stacked_content_encodings() -> None:
+    import gzip
+
+    body = json.dumps({"message": {"content": "{}"}}).encode("utf-8")
+    compressed_body = gzip.compress(gzip.compress(body))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "Content-Type": "application/json",
+                "Content-Encoding": "gzip, gzip",
+            },
+            content=compressed_body,
+        )
+
+    provider = OllamaStructuredCompletionProvider(client=_client(handler))
+
+    with pytest.raises(RuntimeError, match="Content-Encoding"):
+        provider.complete(system_prompt="system", user_text="50 F-200")
+
+
+def test_ollama_provider_rejects_response_above_limit_from_content_length() -> None:
+    body = _oversized_completion_body()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/json"},
+            content=body,
+        )
+
+    provider = OllamaStructuredCompletionProvider(client=_client(handler))
+
+    with pytest.raises(RuntimeError, match="response size"):
+        provider.complete(system_prompt="system", user_text="50 F-200")
+
+
+def test_ollama_provider_rejects_chunked_response_above_limit_without_content_length() -> None:
+    body = _oversized_completion_body()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/json"},
+            stream=_ChunkedStream(body),
+        )
+
+    provider = OllamaStructuredCompletionProvider(client=_client(handler))
+
+    with pytest.raises(RuntimeError, match="response size"):
+        provider.complete(system_prompt="system", user_text="50 F-200")
+
+
+def test_ollama_provider_rejects_invalid_content_length() -> None:
+    body = json.dumps({"message": {"content": "{}"}}).encode("utf-8")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "Content-Type": "application/json",
+                "Content-Length": "not-a-number",
+            },
+            stream=_ChunkedStream(body),
+        )
+
+    provider = OllamaStructuredCompletionProvider(client=_client(handler))
+
+    with pytest.raises(RuntimeError, match="Content-Length"):
+        provider.complete(system_prompt="system", user_text="50 F-200")
