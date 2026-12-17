@@ -12,12 +12,35 @@ PAYLOAD = OrderProcessRequest(
 )
 
 
-def test_real_qwen_provider_contract_diagnostic() -> None:
-    """Expose only provider exception type/message in CI; never HTTP responses."""
-    extractor = LLMOrderExtractor(OllamaStructuredCompletionProvider.from_env())
+class _MemoizedProvider:
+    """Reuse one real model completion across provider and application checks."""
 
+    def __init__(self, provider: OllamaStructuredCompletionProvider) -> None:
+        self._provider = provider
+        self._completion: dict | None = None
+
+    def complete(self, *, system_prompt: str, user_text: str) -> dict:
+        if self._completion is None:
+            self._completion = self._provider.complete(
+                system_prompt=system_prompt,
+                user_text=user_text,
+            )
+        return self._completion
+
+
+@pytest.fixture(scope="module")
+def real_qwen_extractor() -> LLMOrderExtractor:
+    """Use one real Qwen response so repeat calls cannot introduce sampling drift."""
+    provider = _MemoizedProvider(OllamaStructuredCompletionProvider.from_env())
+    return LLMOrderExtractor(provider)
+
+
+def test_real_qwen_provider_contract_diagnostic(
+    real_qwen_extractor: LLMOrderExtractor,
+) -> None:
+    """Expose only provider exception type/message in CI; never HTTP responses."""
     try:
-        extraction = extractor.extract(PAYLOAD)
+        extraction = real_qwen_extractor.extract(PAYLOAD)
     except Exception as exc:
         message = str(exc).replace("\n", " ")[:500]
         pytest.fail(f"real LLM provider contract failed: {type(exc).__name__}: {message}")
@@ -25,9 +48,12 @@ def test_real_qwen_provider_contract_diagnostic() -> None:
     assert extraction.items, "real LLM returned no extracted items"
 
 
-def test_real_qwen_extracts_order_through_application_boundary() -> None:
-    extractor = LLMOrderExtractor(OllamaStructuredCompletionProvider.from_env())
-    result = process_order(PAYLOAD, extractor=extractor)
+def test_real_qwen_extracts_order_through_application_boundary(
+    real_qwen_extractor: LLMOrderExtractor,
+) -> None:
+    # The provider fixture returns the exact completion checked by the diagnostic
+    # test above; process_order still exercises the full extractor/evidence path.
+    result = process_order(PAYLOAD, extractor=real_qwen_extractor)
 
     assert all(issue.type != "extraction_provider_unavailable" for issue in result.issues)
     assert len(result.items) == 1

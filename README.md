@@ -40,7 +40,7 @@ Python · FastAPI · Pydantic · Ollama · SQLAlchemy · Alembic · SQLite · Po
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 # Configure DATABASE_URL, Ollama settings, and ORDER_API_KEY_HASHES_JSON
 # as described in docs/SECURITY_GATE.md. Never commit plaintext tokens.

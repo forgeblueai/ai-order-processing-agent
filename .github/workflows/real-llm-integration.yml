@@ -10,6 +10,14 @@ on:
       - "integration_tests/real_llm_smoke.py"
       - "benchmarks/**"
       - ".github/workflows/real-llm-integration.yml"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "requirements.in"
+      - "requirements.txt"
+      - "requirements-dev.in"
+      - "requirements-dev.txt"
+      - "docs/SECURITY_GATE.md"
+      - ".github/workflows/refresh-python-locks.yml"
 
 permissions:
   contents: read
@@ -24,19 +32,33 @@ jobs:
       PYTHONPATH: .
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
 
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
+      - name: Install hash-verified Python dependencies
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements-dev.txt
 
-      - name: Install Ollama
-        run: curl -fsSL https://ollama.com/install.sh | sh
+      - name: Install pinned Ollama release
+        env:
+          OLLAMA_VERSION: "0.40.23"
+          OLLAMA_INSTALLER_SHA256: "17659c2456c9e65a3b11056b76da51774911cb822f47bf44f7f3ecc0c40528a8"
+        run: |
+          set -euo pipefail
+          installer="$(mktemp)"
+          curl --fail --silent --show-error --location \
+            --output "$installer" \
+            "https://github.com/ollama/ollama/releases/download/v${OLLAMA_VERSION}/install.sh"
+          echo "${OLLAMA_INSTALLER_SHA256}  ${installer}" | sha256sum --check -
+          OLLAMA_VERSION="$OLLAMA_VERSION" sh "$installer"
+          rm -f "$installer"
+          ollama --version
 
       - name: Start Ollama
         run: |
@@ -60,10 +82,12 @@ jobs:
         run: python -m benchmarks.run_qwen
 
       - name: Upload benchmark report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qwen-benchmark-report
           path: benchmark-results/qwen-report.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Show Ollama log on failure
         if: failure()

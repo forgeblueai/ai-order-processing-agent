@@ -2,8 +2,24 @@
 services:
   api:
     build: .
+    user: "10001:10001"
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
     ports:
       - "127.0.0.1:8000:8000"
     environment:
+      DATABASE_URL: sqlite:////data/orders.db
       # Only hashed bearer-token values. Fail at compose config time if missing.
       ORDER_API_KEY_HASHES_JSON: ${ORDER_API_KEY_HASHES_JSON:?Set the hashed bearer token role mapping before starting}
+    volumes:
+      - order-data:/data
+
+volumes:
+  order-data: {}
