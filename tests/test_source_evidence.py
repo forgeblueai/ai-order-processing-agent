@@ -790,6 +790,7 @@ def test_instead_of_alternative_is_not_accepted_as_order_evidence():
     [
         "Please order 2 F-200 but do not need 2 units, but send 3 PV-10.",
         "Please order 2 F-200 but we do not need 2 units, but please urgently send 3 PV-10.",
+        "Please order 2 F-200 but we do not need 2 units, but we will quickly send 3 PV-10.",
     ],
 )
 def test_but_send_directive_does_not_erase_prior_quantity_rejection(body):
