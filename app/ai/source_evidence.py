@@ -70,13 +70,13 @@ _REJECTION_QUANTITY = re.compile(
     flags=re.IGNORECASE,
 )
 _POSITIVE_ORDER_DIRECTIVE_AFTER_CONTRAST = re.compile(
-    r"\b(?:and|then)\s+(?:(?:we|i)\s+)?(?:please\s+)?"
+    r"\b(?:and|then)\s+(?:(?:we|i)\s+)?(?:(?:will|shall|can|could|should|must|may|might)\s+)?(?:please\s+)?"
     r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
     r"(?:need|want|require|order|request|send|would\s+like)\b"
-    r"|\bbut\s+(?:(?:we|i)\s+)?(?:please\s+)?"
+    r"|\bbut\s+(?:(?:we|i)\s+)?(?:(?:will|shall|can|could|should|must|may|might)\s+)?(?:please\s+)?"
     r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
     r"(?:need|want|require|order|request|send|would\s+like)\b"
-    r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?"
+    r"|,\s*(?:(?:we|i)\s+)?(?:(?:will|shall|can|could|should|must|may|might)\s+)?(?:please\s+)?"
     r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
     r"(?:need|want|require|order|request|send)\b",
     flags=re.IGNORECASE,
