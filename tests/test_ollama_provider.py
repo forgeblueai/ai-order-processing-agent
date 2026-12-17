@@ -33,7 +33,14 @@ def test_ollama_provider_is_local_keyless_tool_free_and_schema_constrained() -> 
             "requested_delivery_date": None, "notes": None,
             "requires_clarification": False, "confidence": 0.95,
         }
-        return httpx.Response(200, json={"message": {"content": json.dumps(result)}})
+        response_body = json.dumps(
+            {"message": {"content": json.dumps(result)}}
+        ).encode("utf-8")
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/json"},
+            stream=_ChunkedStream(response_body),
+        )
 
     provider = OllamaStructuredCompletionProvider(client=_client(handler))
     result = provider.complete(system_prompt="system", user_text="50 F-200")
