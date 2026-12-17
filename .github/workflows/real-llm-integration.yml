@@ -16,6 +16,8 @@ on:
       - "requirements.txt"
       - "requirements-dev.in"
       - "requirements-dev.txt"
+      - "docs/SECURITY_GATE.md"
+      - ".github/workflows/refresh-python-locks.yml"
 
 permissions:
   contents: read

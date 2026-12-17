@@ -98,9 +98,9 @@ install them with pip hash-checking enabled (`--require-hashes`). Lock refreshes
 the pinned `pip-tools==7.7.0` generator through
 `.github/workflows/refresh-python-locks.yml`; generated lock changes are committed
 to the selected branch for review. The lock generator has write permission only in
-its own job, is limited to non-main branches, and runs on a same-repository branch
-push by the repository owner or explicit workflow dispatch. It refuses to write
-directly to `main`.
+its own job, is limited to non-main branches, requires a branch ref, and runs on a
+same-repository branch push by the repository owner or explicit workflow dispatch.
+It refuses to write directly to `main` or to a tag.
 
 ### Temporary accepted dependency risk — HTTPX
 
@@ -137,14 +137,20 @@ after verifying the official installer asset checksum from the
 The model reference `qwen3:0.6b` remains a registry tag rather than a separately
 pinned model digest and should be treated as a reproducibility limitation.
 
+Dependabot is configured for weekly Python and GitHub Actions update checks. This
+configuration does not establish that Dependabot security alerts, Code Scanning,
+or Secret Scanning are enabled; their alert state remains independently unverified.
+
 ## Container hardening — PR #30
 
 The API image uses the official multi-platform Python 3.12 slim index digest
 `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`,
 verified against the [Docker Official Image tag page](https://hub.docker.com/layers/library/python/3.12-slim).
-It runs the application as UID/GID 10001. The local Compose service uses a read-only
-root filesystem, drops all Linux capabilities, enables `no-new-privileges`, sets
-a PID limit, and grants only a bounded `/tmp` tmpfs. The host port remains bound
-to loopback. CI builds the image, calls the public health endpoint, and inspects
-the resulting container settings. These controls improve the private local demo
-boundary; they do not certify a public or multi-tenant deployment.
+It runs the application as UID/GID 10001. The local Compose service uses a read-only root filesystem, drops all Linux
+capabilities, enables `no-new-privileges`, sets a PID limit, and grants a bounded
+`/tmp` tmpfs plus a dedicated named `/data` volume for SQLite. The image creates
+`/data` with UID/GID 10001 ownership, so database writes do not require making the
+container root filesystem writable. The host port remains bound to loopback. CI
+builds the image, calls the public health endpoint, creates the SQLite schema,
+and inspects the resulting container settings. These controls improve the private
+local demo boundary; they do not certify a public or multi-tenant deployment.
