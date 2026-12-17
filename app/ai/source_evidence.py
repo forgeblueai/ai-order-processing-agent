@@ -27,7 +27,7 @@ _NEGATION = re.compile(
 )
 
 _NEGATION_SCOPE_RESETS = re.compile(
-    r"\b(?:but|however|yet|instead)\b"
+    r"\b(?:but|however|yet)\b|\binstead\b(?!\s+of\b)"
     r"|\bthen\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
     r"|\band\s+(?:(?:we|i)\s+)?"
     r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
@@ -71,6 +71,7 @@ _REJECTION_QUANTITY = re.compile(
 )
 _POSITIVE_ORDER_DIRECTIVE_AFTER_CONTRAST = re.compile(
     r"\b(?:and|then)\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
+    r"|\bbut\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
     r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?(?:need|want|require|order|request|send)\b",
     flags=re.IGNORECASE,
 )
@@ -164,6 +165,10 @@ def _is_negated_reference(text: str, mention: re.Match[str]) -> bool:
     # "rather than" introduces an alternative, not a fresh positive order.
     # A later explicit positive directive starts a new scope and is not tainted.
     active_prefix = prefix[scope_start:]
+    # "instead of X" excludes X; unlike standalone "instead", it must not
+    # reset the rejection scope for the alternative SKU that follows it.
+    if re.search(r"\binstead\s+of\b", active_prefix, flags=re.IGNORECASE):
+        return True
     if re.search(r"\brather\s+than\b", active_prefix, flags=re.IGNORECASE):
         return True
 
