@@ -770,3 +770,29 @@ def test_identifier_abbreviation_periods_remain_correct_in_long_punctuation_heav
 
     assert extraction.requires_clarification is True
     assert extraction.items[0].quantity is None
+
+
+def test_instead_of_alternative_is_not_accepted_as_order_evidence():
+    payload = OrderProcessRequest(
+        subject="Order",
+        body="Please order 2 F-200 instead of 3 PV-10.",
+    )
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2), ("PV-10", 3)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == [2, None]
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+def test_but_send_directive_does_not_erase_prior_quantity_rejection():
+    payload = OrderProcessRequest(
+        subject="Order",
+        body="Please order 2 F-200 but do not need 2 units, but send 3 PV-10.",
+    )
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2), ("PV-10", 3)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == [None, 3]
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
