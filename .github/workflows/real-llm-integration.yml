@@ -10,6 +10,12 @@ on:
       - "integration_tests/real_llm_smoke.py"
       - "benchmarks/**"
       - ".github/workflows/real-llm-integration.yml"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "requirements.in"
+      - "requirements.txt"
+      - "requirements-dev.in"
+      - "requirements-dev.txt"
 
 permissions:
   contents: read

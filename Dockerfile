@@ -10,7 +10,9 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app \
-       --no-log-init --no-create-home --shell /usr/sbin/nologin app
+       --no-log-init --no-create-home --shell /usr/sbin/nologin app \
+    && mkdir -p /data \
+    && chown 10001:10001 /data
 
 COPY --chown=0:0 app ./app
 

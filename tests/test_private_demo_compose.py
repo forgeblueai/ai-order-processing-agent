@@ -25,7 +25,12 @@ def test_private_compose_enforces_container_hardening():
     assert "no-new-privileges:true" in compose
     assert "pids_limit: 128" in compose
     assert "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777" in compose
+    assert "DATABASE_URL: sqlite:////data/orders.db" in compose
+    assert "- order-data:/data" in compose
+    assert "order-data: {}" in compose
 
+    assert "mkdir -p /data" in dockerfile
+    assert "chown 10001:10001 /data" in dockerfile
     assert "python:3.12-slim@sha256:" in dockerfile
     assert "COPY --chown=0:0 app ./app" in dockerfile
     assert "USER 10001:10001" in dockerfile

@@ -55,6 +55,11 @@ jobs:
           done
           test "$ready" -eq 1
 
+          # The service must still be able to create and use its SQLite schema
+          # while the container root filesystem is read-only.
+          docker compose exec -T api python -c "from app.db import create_schema; create_schema()"
+          test "$(docker compose exec -T api stat -c '%u:%g' /data)" = "10001:10001"
+
           container_id="$(docker compose ps -q api)"
           test -n "$container_id"
           test "$(docker compose exec -T api id -u)" = "10001"

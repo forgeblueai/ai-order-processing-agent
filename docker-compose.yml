@@ -15,5 +15,11 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
+      DATABASE_URL: sqlite:////data/orders.db
       # Only hashed bearer-token values. Fail at compose config time if missing.
       ORDER_API_KEY_HASHES_JSON: ${ORDER_API_KEY_HASHES_JSON:?Set the hashed bearer token role mapping before starting}
+    volumes:
+      - order-data:/data
+
+volumes:
+  order-data: {}
