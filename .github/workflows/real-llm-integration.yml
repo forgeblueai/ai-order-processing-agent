@@ -47,7 +47,7 @@ jobs:
 
       - name: Install pinned Ollama release
         env:
-          OLLAMA_VERSION: "0.40.22"
+          OLLAMA_VERSION: "0.40.23"
           OLLAMA_INSTALLER_SHA256: "17659c2456c9e65a3b11056b76da51774911cb822f47bf44f7f3ecc0c40528a8"
         run: |
           set -euo pipefail

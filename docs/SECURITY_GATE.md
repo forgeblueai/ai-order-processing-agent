@@ -129,11 +129,12 @@ at least monthly while it remains open.
 All third-party Actions in the three validation workflows are pinned to full commit
 SHAs with the corresponding release tag in a comment. Checkout credentials are not
 persisted in validation jobs. The Real LLM workflow installs the pinned Ollama
-`0.40.22` installer only after verifying the official release asset SHA-256
+`0.40.23` installer only after verifying the official release asset SHA-256
 (`17659c2456c9e65a3b11056b76da51774911cb822f47bf44f7f3ecc0c40528a8`).
 The source installer supports `OLLAMA_VERSION`; the workflow passes `0.40.22`
 after verifying the official installer asset checksum from the
-[Ollama v0.40.22 release](https://github.com/ollama/ollama/releases/tag/v0.40.22).
+[Ollama v0.40.23 release](https://github.com/ollama/ollama/releases/tag/v0.40.23),
+published on 2026-12-14 and marked as a stable release.
 The model reference `qwen3:0.6b` remains a registry tag rather than a separately
 pinned model digest and should be treated as a reproducibility limitation.
 
