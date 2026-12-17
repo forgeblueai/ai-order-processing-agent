@@ -3,16 +3,20 @@ name: Refresh Python dependency locks
 on:
   workflow_dispatch:
   push:
-    branches:
-      - fix/source-evidence-negation-quantity-mainline-2026-12-16
+    branches-ignore:
+      - main
     paths:
       - "requirements.in"
       - "requirements-dev.in"
       - ".github/workflows/refresh-python-locks.yml"
 
+concurrency:
+  group: python-lock-refresh-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   refresh-locks:
-    if: github.event_name == 'workflow_dispatch' || github.actor == 'forgeblueai'
+    if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.actor == 'forgeblueai')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

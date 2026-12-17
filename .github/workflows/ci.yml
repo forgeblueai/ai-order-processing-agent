@@ -17,18 +17,50 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+      - name: Install hash-verified dependencies
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements-dev.txt
 
       - name: Run test suite
         run: pytest -q
+
+      - name: Build and verify hardened private API container
+        env:
+          ORDER_API_KEY_HASHES_JSON: '{"0000000000000000000000000000000000000000000000000000000000000000":["operator"]}'
+        run: |
+          set -euo pipefail
+          docker compose config --quiet
+          docker compose up -d --build
+          cleanup() {
+            docker compose down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+
+          container_id="$(docker compose ps -q api)"
+          test -n "$container_id"
+          test "$(docker compose exec -T api id -u)" = "10001"
+          docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$container_id" | grep -Fxq true
+          docker inspect --format '{{json .HostConfig.CapDrop}}' "$container_id" | grep -Fq '"ALL"'
+          docker inspect --format '{{json .HostConfig.SecurityOpt}}' "$container_id" | grep -Fq 'no-new-privileges:true'
+          docker inspect --format '{{.HostConfig.PidsLimit}}' "$container_id" | grep -Fxq 128
+          docker inspect --format '{{json .HostConfig.Tmpfs}}' "$container_id" | grep -Fq '/tmp'
+          docker inspect --format '{{json .HostConfig.PortBindings}}' "$container_id" | grep -Fq '"HostIp":"127.0.0.1"'

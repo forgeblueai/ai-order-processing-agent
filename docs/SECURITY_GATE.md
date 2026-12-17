@@ -98,8 +98,9 @@ install them with pip hash-checking enabled (`--require-hashes`). Lock refreshes
 the pinned `pip-tools==7.7.0` generator through
 `.github/workflows/refresh-python-locks.yml`; generated lock changes are committed
 to the selected branch for review. The lock generator has write permission only in
-its own job and is limited to the configured same-repository branch push or an
-explicit workflow dispatch.
+its own job, is limited to non-main branches, and runs on a same-repository branch
+push by the repository owner or explicit workflow dispatch. It refuses to write
+directly to `main`.
 
 ### Temporary accepted dependency risk — HTTPX
 
@@ -130,12 +131,20 @@ SHAs with the corresponding release tag in a comment. Checkout credentials are n
 persisted in validation jobs. The Real LLM workflow installs the pinned Ollama
 `0.40.22` installer only after verifying the official release asset SHA-256
 (`17659c2456c9e65a3b11056b76da51774911cb822f47bf44f7f3ecc0c40528a8`).
+The source installer supports `OLLAMA_VERSION`; the workflow passes `0.40.22`
+after verifying the official installer asset checksum from the
+[Ollama v0.40.22 release](https://github.com/ollama/ollama/releases/tag/v0.40.22).
+The model reference `qwen3:0.6b` remains a registry tag rather than a separately
+pinned model digest and should be treated as a reproducibility limitation.
 
 ## Container hardening — PR #30
 
-The API image uses a verified multi-platform digest for the official Python 3.12
-slim image and runs the application as UID/GID 10001. The local Compose service
-uses a read-only root filesystem, drops all Linux capabilities, enables
-`no-new-privileges`, sets a PID limit, and grants only a bounded `/tmp` tmpfs.
-The host port remains bound to loopback. These controls improve the private local
-demo boundary; they do not certify a public or multi-tenant deployment.
+The API image uses the official multi-platform Python 3.12 slim index digest
+`sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`,
+verified against the [Docker Official Image tag page](https://hub.docker.com/layers/library/python/3.12-slim).
+It runs the application as UID/GID 10001. The local Compose service uses a read-only
+root filesystem, drops all Linux capabilities, enables `no-new-privileges`, sets
+a PID limit, and grants only a bounded `/tmp` tmpfs. The host port remains bound
+to loopback. CI builds the image, calls the public health endpoint, and inspects
+the resulting container settings. These controls improve the private local demo
+boundary; they do not certify a public or multi-tenant deployment.
