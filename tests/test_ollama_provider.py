@@ -14,6 +14,7 @@ def _client(handler) -> httpx.Client:
 def test_ollama_provider_is_local_keyless_tool_free_and_schema_constrained() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert str(request.url) == "http://127.0.0.1:11434/api/chat"
+        assert request.headers["accept-encoding"] == "identity"
         assert "authorization" not in request.headers
         body = json.loads(request.content)
         assert body["model"] == "qwen3:8b"

@@ -73,3 +73,17 @@ The `response/send` endpoint records a human confirmation in the order lifecycle
 ## Release policy
 
 Do not publicly expose the API or describe the system as production-ready based only on the merged authentication controls. The private-demo release gate, deployment threat model, identity lifecycle, tenant model, and external communication integration remain separate concerns.
+
+
+## Ollama response boundary — PR #30 changes
+
+The following controls are implemented on the PR #30 branch and are **not part of `main` unless and until the PR is merged**:
+
+- The Ollama adapter requests `Accept-Encoding: identity` and rejects every non-identity or malformed `Content-Encoding` value before consuming the response body.
+- The adapter accepts at most one syntactically valid, non-negative decimal `Content-Length` value. An invalid, duplicated, or declared oversized value is rejected.
+- The adapter reads the body through HTTPX `iter_raw()`, which avoids its content decoders, and enforces a 1 MiB cumulative raw-response limit even when `Content-Length` is absent.
+- Redirect following is disabled for this request.
+
+These controls address the decompression and decoder-chain mechanisms described in the HTTPX advisories for this adapter. They do not establish that the advisories have been maintainer-validated, eliminate unrelated HTTPX risks, or make an arbitrary remote Ollama endpoint trustworthy. `OLLAMA_URL` remains deployment-controlled; remote use still requires a separately secured network path and endpoint trust assessment.
+
+The test tool is moved to `requirements-dev.txt`; the runtime `requirements.txt` is intended for the application image only. This is dependency separation, not a production-readiness certification.
