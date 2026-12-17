@@ -801,3 +801,63 @@ def test_but_send_directive_does_not_erase_prior_quantity_rejection(body):
     assert extraction.requires_clarification is True
     assert [item.quantity for item in extraction.items] == [None, 3]
     assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
+    ("body", "expected_quantities"),
+    [
+        (
+            "We do not need 2 F-200, then we will quickly send 3 PV-10.",
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200 and we will quickly send 3 PV-10.",
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200, we will quickly send 3 PV-10.",
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200, then please urgently send 3 PV-10.",
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200, then we will please urgently send 3 PV-10.",
+            [None, 3],
+        ),
+        (
+            "We do not need 2 F-200, then we will now very quickly send 3 PV-10.",
+            [None, 3],
+        ),
+    ],
+)
+def test_modal_and_adverb_positive_directives_reset_negation_scope(
+    body, expected_quantities
+):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2), ("PV-10", 3)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == expected_quantities
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "We do not need 2 F-200, then we must not send 3 PV-10.",
+        "We do not need 2 F-200 and we should not send 3 PV-10.",
+        "We do not need 2 F-200, we will never send 3 PV-10.",
+        "We do not need 2 F-200, then we will now still maybe quickly send 3 PV-10.",
+    ],
+)
+def test_negated_or_over_limit_directives_do_not_reset_negation_scope(body):
+    payload = OrderProcessRequest(subject="Order", body=body)
+    extractor = LLMOrderExtractor(FixedProvider([("F-200", 2), ("PV-10", 3)]))
+    extraction = extractor.extract(payload)
+
+    assert extraction.requires_clarification is True
+    assert [item.quantity for item in extraction.items] == [None, None]
+    assert process_order(payload, extractor=extractor).status == OrderStatus.REQUIRES_REVIEW

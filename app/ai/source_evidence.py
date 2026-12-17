@@ -26,13 +26,19 @@ _NEGATION = re.compile(
     flags=re.IGNORECASE,
 )
 
+_ORDER_DIRECTIVE_PREFIX = (
+    r"(?:(?:we|i)\s+)?"
+    r"(?:(?:will|shall|can|could|should|must|may|might)\s+)?"
+    r"(?:please\s+)?"
+    r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
+)
+_ORDER_DIRECTIVE_VERBS = r"(?:need|want|require|order|request|send|would\s+like)"
+
 _NEGATION_SCOPE_RESETS = re.compile(
     r"\b(?:but|however|yet)\b|\binstead\b(?!\s+of\b)"
-    r"|\bthen\s+(?:(?:we|i)\s+)?(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
-    r"|\band\s+(?:(?:we|i)\s+)?"
-    r"(?:need|want|require|order|request|send|please\s+send|would\s+like)\b"
-    r"|,\s*(?:(?:we|i)\s+)?(?:please\s+)?"
-    r"(?:need|want|require|order|request|send)\b",
+    rf"|\bthen\s+{_ORDER_DIRECTIVE_PREFIX}{_ORDER_DIRECTIVE_VERBS}\b"
+    rf"|\band\s+{_ORDER_DIRECTIVE_PREFIX}{_ORDER_DIRECTIVE_VERBS}\b"
+    rf"|,\s*{_ORDER_DIRECTIVE_PREFIX}(?:need|want|require|order|request|send)\b",
     flags=re.IGNORECASE,
 )
 _IDENTIFIER_LABEL_NO = re.compile(
@@ -70,15 +76,9 @@ _REJECTION_QUANTITY = re.compile(
     flags=re.IGNORECASE,
 )
 _POSITIVE_ORDER_DIRECTIVE_AFTER_CONTRAST = re.compile(
-    r"\b(?:and|then)\s+(?:(?:we|i)\s+)?(?:(?:will|shall|can|could|should|must|may|might)\s+)?(?:please\s+)?"
-    r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
-    r"(?:need|want|require|order|request|send|would\s+like)\b"
-    r"|\bbut\s+(?:(?:we|i)\s+)?(?:(?:will|shall|can|could|should|must|may|might)\s+)?(?:please\s+)?"
-    r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
-    r"(?:need|want|require|order|request|send|would\s+like)\b"
-    r"|,\s*(?:(?:we|i)\s+)?(?:(?:will|shall|can|could|should|must|may|might)\s+)?(?:please\s+)?"
-    r"(?:(?:[a-z]+ly|very|really|quite|just|still|maybe|now|later)\s+){0,3}"
-    r"(?:need|want|require|order|request|send)\b",
+    rf"\b(?:and|then)\s+{_ORDER_DIRECTIVE_PREFIX}{_ORDER_DIRECTIVE_VERBS}\b"
+    rf"|\bbut\s+{_ORDER_DIRECTIVE_PREFIX}{_ORDER_DIRECTIVE_VERBS}\b"
+    rf"|,\s*{_ORDER_DIRECTIVE_PREFIX}(?:need|want|require|order|request|send)\b",
     flags=re.IGNORECASE,
 )
 
