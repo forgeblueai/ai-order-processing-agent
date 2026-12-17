@@ -79,7 +79,17 @@ class OllamaStructuredCompletionProvider:
                 raw_content_length = content_lengths[0].strip()
                 if not raw_content_length.isascii() or not raw_content_length.isdecimal():
                     raise OllamaResponseError("Invalid Ollama Content-Length")
-                if int(raw_content_length) > MAX_OLLAMA_RESPONSE_BYTES:
+                # Strip leading zeroes before comparing so a very long but
+                # valid decimal header cannot trigger Python's int digit limit.
+                normalized_length = raw_content_length.lstrip("0") or "0"
+                maximum_length = str(MAX_OLLAMA_RESPONSE_BYTES)
+                if (
+                    len(normalized_length) > len(maximum_length)
+                    or (
+                        len(normalized_length) == len(maximum_length)
+                        and normalized_length > maximum_length
+                    )
+                ):
                     raise OllamaResponseTooLargeError(
                         "Ollama response size exceeds the configured limit"
                     )

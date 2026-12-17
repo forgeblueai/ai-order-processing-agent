@@ -87,3 +87,55 @@ The following controls are implemented on the PR #30 branch and are **not part o
 These controls address the decompression and decoder-chain mechanisms described in the HTTPX advisories for this adapter. They do not establish that the advisories have been maintainer-validated, eliminate unrelated HTTPX risks, or make an arbitrary remote Ollama endpoint trustworthy. `OLLAMA_URL` remains deployment-controlled; remote use still requires a separately secured network path and endpoint trust assessment.
 
 The test tool is moved to `requirements-dev.txt`; the runtime `requirements.txt` is intended for the application image only. This is dependency separation, not a production-readiness certification.
+
+
+## Dependency lock policy — PR #30
+
+The Python dependency source inputs are `requirements.in` and `requirements-dev.in`.
+The corresponding `requirements.txt` and `requirements-dev.txt` are generated lock
+files containing exact transitive versions and hashes. CI and the runtime image must
+install them with pip hash-checking enabled (`--require-hashes`). Lock refreshes use
+the pinned `pip-tools==7.7.0` generator through
+`.github/workflows/refresh-python-locks.yml`; generated lock changes are committed
+to the selected branch for review. The lock generator has write permission only in
+its own job and is limited to the configured same-repository branch push or an
+explicit workflow dispatch.
+
+### Temporary accepted dependency risk — HTTPX
+
+As of 2026-12-18, the lock intentionally pins `httpx==0.29.0`. The two advisories
+below are tracked as unreviewed upstream reports and do not provide a maintainer-
+confirmed fixed release in their current advisory records:
+
+- [CVE-2026-142228 / GHSA-f8mw-528c-5fc8](https://github.com/advisories/GHSA-f8mw-528c-5fc8)
+- [CVE-2026-142229 / GHSA-43xr-r7wq-4q5v](https://github.com/advisories/GHSA-43xr-r7wq-4q5v)
+
+The pin makes the known tested version explicit; it does **not** make that version
+free of the reported issues. The Ollama adapter mitigation is deliberately scoped:
+it requests identity encoding, rejects non-identity or malformed encoding metadata,
+rejects duplicate or invalid Content-Length headers, disables redirects, reads only
+through `iter_raw()`, and caps the raw response at 1 MiB. This is not a general
+HTTPX patch and does not make arbitrary remote `OLLAMA_URL` endpoints trusted.
+
+The exception may be removed only after a maintainer-published HTTPX release is
+verified to contain the relevant fixes, the lock files are regenerated, and the
+Provider and integration suites pass against that released version. Upstream PR
+status alone is not sufficient. Reassess this exception before each release and
+at least monthly while it remains open.
+
+## CI action and Ollama installer pinning — PR #30
+
+All third-party Actions in the three validation workflows are pinned to full commit
+SHAs with the corresponding release tag in a comment. Checkout credentials are not
+persisted in validation jobs. The Real LLM workflow installs the pinned Ollama
+`0.40.22` installer only after verifying the official release asset SHA-256
+(`17659c2456c9e65a3b11056b76da51774911cb822f47bf44f7f3ecc0c40528a8`).
+
+## Container hardening — PR #30
+
+The API image uses a verified multi-platform digest for the official Python 3.12
+slim image and runs the application as UID/GID 10001. The local Compose service
+uses a read-only root filesystem, drops all Linux capabilities, enables
+`no-new-privileges`, sets a PID limit, and grants only a bounded `/tmp` tmpfs.
+The host port remains bound to loopback. These controls improve the private local
+demo boundary; they do not certify a public or multi-tenant deployment.

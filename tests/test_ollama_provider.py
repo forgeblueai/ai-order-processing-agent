@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from app.ai.ollama_provider import OllamaStructuredCompletionProvider
+from app.ai.ollama_provider import OllamaResponseTooLargeError, OllamaStructuredCompletionProvider
 from app.schemas.extraction import ExtractionResult
 
 
@@ -166,4 +166,118 @@ def test_ollama_provider_rejects_invalid_content_length() -> None:
     provider = OllamaStructuredCompletionProvider(client=_client(handler))
 
     with pytest.raises(RuntimeError, match="Content-Length"):
+        provider.complete(system_prompt="system", user_text="50 F-200")
+
+
+
+class _TrackingStream(httpx.SyncByteStream):
+    def __init__(self, content: bytes) -> None:
+        self.content = content
+        self.started = False
+        self.closed = False
+
+    def __iter__(self):
+        self.started = True
+        midpoint = len(self.content) // 2
+        yield self.content[:midpoint]
+        yield self.content[midpoint:]
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.parametrize(
+    ("headers", "message"),
+    [
+        (
+            [
+                ("Content-Encoding", "identity"),
+                ("Content-Encoding", "gzip"),
+            ],
+            "Content-Encoding",
+        ),
+        (
+            {"Content-Encoding": ", ".join(["gzip"] * 128)},
+            "Content-Encoding",
+        ),
+        (
+            [
+                ("Content-Length", "2"),
+                ("Content-Length", "2"),
+            ],
+            "Content-Length",
+        ),
+        (
+            {"Content-Length": "9" * 5000},
+            "response size",
+        ),
+    ],
+)
+def test_ollama_provider_rejects_unsafe_headers_before_consuming_body(
+    headers, message: str
+) -> None:
+    stream = _TrackingStream(b'{"message":{"content":"{}"}}')
+    provider = OllamaStructuredCompletionProvider(
+        client=_client(
+            lambda request: httpx.Response(
+                200,
+                headers=headers,
+                stream=stream,
+            )
+        )
+    )
+
+    with pytest.raises(RuntimeError, match=message):
+        provider.complete(system_prompt="system", user_text="50 F-200")
+
+    assert stream.started is False
+    assert stream.closed is True
+
+
+def _completion_body_exact_size(size: int) -> bytes:
+    base = json.dumps({"message": {"content": "{}"}}).encode("utf-8")
+    padding_size = size - len(base)
+    assert padding_size >= 0
+    body = json.dumps(
+        {"message": {"content": "{}" + (" " * padding_size)}}
+    ).encode("utf-8")
+    assert len(body) == size
+    return body
+
+
+def test_ollama_provider_accepts_response_at_exact_one_mib_limit() -> None:
+    from app.ai.ollama_provider import MAX_OLLAMA_RESPONSE_BYTES
+
+    body = _completion_body_exact_size(MAX_OLLAMA_RESPONSE_BYTES)
+    provider = OllamaStructuredCompletionProvider(
+        client=_client(
+            lambda request: httpx.Response(
+                200,
+                headers={
+                    "Content-Type": "application/json",
+                    "Content-Length": str(MAX_OLLAMA_RESPONSE_BYTES),
+                },
+                stream=_ChunkedStream(body),
+            )
+        )
+    )
+
+    assert provider.complete(system_prompt="system", user_text="50 F-200") == {}
+
+
+def test_ollama_provider_rejects_response_one_byte_above_limit() -> None:
+    from app.ai.ollama_provider import MAX_OLLAMA_RESPONSE_BYTES
+
+    body = _completion_body_exact_size(MAX_OLLAMA_RESPONSE_BYTES + 1)
+    provider = OllamaStructuredCompletionProvider(
+        client=_client(
+            lambda request: httpx.Response(
+                200,
+                headers={"Content-Type": "application/json"},
+                stream=_ChunkedStream(body),
+            )
+        )
+    )
+
+    with pytest.raises(OllamaResponseTooLargeError, match="response size"):
         provider.complete(system_prompt="system", user_text="50 F-200")
